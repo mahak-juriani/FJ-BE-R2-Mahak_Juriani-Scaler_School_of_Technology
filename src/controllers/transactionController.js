@@ -1,0 +1,112 @@
+const prisma = require('../prisma/client')
+
+exports.create = async (req, res) => {
+
+    try {
+
+        const {
+            amount,
+            description,
+            date,
+            type,
+            currency,
+            categoryId
+        } = req.body
+
+        if (categoryId) {
+
+            const category =
+                await prisma.category.findUnique({
+                    where: { id: categoryId }
+                })
+
+            if (!category) {
+
+                return res.status(400).json({
+                    message: "Invalid category"
+                })
+
+            }
+
+        }
+
+        const tx =
+            await prisma.transaction.create({
+
+                data: {
+                    amount,
+                    description,
+                    date: new Date(date),
+                    type,
+                    currency,
+                    categoryId,
+                    userId: req.user.id
+                }
+
+            })
+
+        res.status(201).json(tx)
+
+    }
+
+    catch (err) {
+
+        res.status(500).json({
+            message: err.message
+        })
+
+    }
+
+}
+
+exports.list =
+    async (req, res) => {
+
+        const data =
+
+            await prisma.transaction.findMany({
+
+                where: {
+
+                    userId: req.user.id
+
+                },
+
+                include: {
+
+                    category: true
+
+                },
+
+                orderBy: {
+
+                    date: 'desc'
+
+                }
+
+            })
+
+        res.json(data)
+
+    }
+
+exports.delete =
+    async (req, res) => {
+
+        await prisma.transaction.delete({
+
+            where: {
+
+                id: req.params.id
+
+            }
+
+        })
+
+        res.json({
+
+            message: "Deleted"
+
+        })
+
+    }
