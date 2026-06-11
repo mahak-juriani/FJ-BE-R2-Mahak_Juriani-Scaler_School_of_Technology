@@ -110,3 +110,55 @@ exports.delete =
         })
 
     }
+
+exports.uploadReceipt = async (req, res) => {
+
+    try {
+
+        const file =
+            req.files?.[0]
+
+        if (!file) {
+
+            return res.status(400).json({
+                message: "No receipt uploaded"
+            })
+
+        }
+
+        const tx =
+            await prisma.transaction.update({
+
+                where: {
+                    id: req.body.transactionId
+                },
+
+                data: {
+
+                    receiptUrl:
+                        `/uploads/${file.filename}`
+
+                }
+
+            })
+
+        res.json({
+
+            message: "Receipt uploaded",
+
+            receiptUrl:
+                tx.receiptUrl
+
+        })
+
+    }
+
+    catch (err) {
+
+        res.status(500).json({
+            message: err.message
+        })
+
+    }
+
+}

@@ -1,30 +1,42 @@
-const router=
-require('express').Router()
+const router =
+    require('express').Router()
 
-const auth=
-require('../middleware/authMiddleware')
+const auth =
+    require('../middleware/authMiddleware')
 
-const controller=
-require(
-'../controllers/transactionController'
-)
+const controller =
+    require(
+        '../controllers/transactionController'
+    )
+
+const upload =
+    require('../middleware/uploadMiddleware')
 
 router.post(
-'/',
-auth,
-controller.create
+    '/',
+    auth,
+    controller.create
 )
 
 router.get(
-'/',
-auth,
-controller.list
+    '/',
+    auth,
+    controller.list
 )
 
 router.delete(
-'/:id',
-auth,
-controller.delete
+    '/:id',
+    auth,
+    controller.delete
 )
 
-module.exports=router
+
+
+router.post(
+'/receipt',
+auth,
+upload.any(),
+controller.uploadReceipt
+)
+
+module.exports = router
