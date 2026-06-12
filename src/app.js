@@ -16,6 +16,9 @@ const budgetRoutes =
     require('./routes/budgetRoutes')
 
 
+const passport =
+    require('./config/passport')
+
 
 
 const app = express()
@@ -58,6 +61,9 @@ app.use(
     budgetRoutes
 )
 
+app.use(
+    passport.initialize()
+)
 
 
 

@@ -1,15 +1,68 @@
-const router=require('express').Router()
+const router = require('express').Router()
 
 const {
 
-register,
+    register,
 
-login
+    login
 
-}=require('../controllers/authController')
+} = require('../controllers/authController')
+const passport =
+    require('passport')
+router.post('/register', register)
 
-router.post('/register',register)
+router.post('/login', login)
 
-router.post('/login',login)
+router.get(
 
-module.exports=router
+    '/google',
+
+    passport.authenticate(
+
+        'google',
+
+        {
+
+            scope: [
+                'profile',
+                'email'
+            ]
+
+        }
+
+    )
+
+)
+
+router.get(
+
+    '/google/callback',
+
+    passport.authenticate(
+
+        'google',
+
+        {
+
+            session: false
+
+        }
+
+    ),
+
+    (req, res) => {
+
+        res.json({
+
+            message:
+                'Google Login Success',
+
+            user: req.user
+
+        })
+
+    }
+
+)
+
+module.exports = router

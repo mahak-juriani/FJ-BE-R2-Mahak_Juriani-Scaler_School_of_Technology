@@ -1,5 +1,8 @@
 const prisma = require('../prisma/client')
-
+const budget =
+    require(
+        '../services/budgetService'
+    )
 exports.create = async (req, res) => {
 
     try {
@@ -45,7 +48,24 @@ exports.create = async (req, res) => {
 
             })
 
+        console.log('TRANSACTION CREATED')
+
+        await budget.check(
+            req.user.id,
+            categoryId
+        )
+
+        console.log('BUDGET CHECK DONE')
+
         res.status(201).json(tx)
+
+        await budget.check(
+
+            req.user.id,
+
+            categoryId
+
+        )
 
     }
 
