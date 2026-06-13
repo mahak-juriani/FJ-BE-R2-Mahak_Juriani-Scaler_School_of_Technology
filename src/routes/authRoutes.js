@@ -52,15 +52,47 @@ router.get(
 
     (req, res) => {
 
-        res.json({
+        const jwt =
+            require('jsonwebtoken')
 
-            message:
-                'Google Login Success',
+        router.get(
 
-            user: req.user
+            '/google/callback',
 
-        })
+            passport.authenticate(
 
+                'google',
+
+                {
+
+                    session: false,
+
+                    failureRedirect: '/'
+
+                }
+
+            ),
+
+            (req, res) => {
+
+                res.send(`
+                <script>
+
+                localStorage.setItem(
+
+                'token',
+
+                'google-login'
+
+                )
+
+                window.location='/dashboard.html'
+
+                </script>
+                `)
+
+            }
+        )
     }
 
 )

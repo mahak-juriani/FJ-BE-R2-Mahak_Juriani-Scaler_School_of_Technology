@@ -33,10 +33,19 @@ router.delete(
 
 
 router.post(
-'/receipt',
-auth,
-upload.any(),
-controller.uploadReceipt
+    '/receipt',
+    auth,
+    upload.any(),
+    controller.uploadReceipt
 )
 
+router.patch(
+
+    '/:id',
+
+    auth,
+
+    controller.update
+
+)
 module.exports = router

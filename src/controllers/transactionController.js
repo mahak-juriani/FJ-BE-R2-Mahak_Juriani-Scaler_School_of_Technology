@@ -182,3 +182,72 @@ exports.uploadReceipt = async (req, res) => {
     }
 
 }
+
+exports.update =
+    async (req, res) => {
+
+        try {
+
+            const {
+
+                amount,
+
+                description,
+
+                date,
+
+                type,
+
+                currency,
+
+                categoryId
+
+            } = req.body
+
+            const tx =
+
+                await prisma.transaction.update({
+
+                    where: {
+                        id: req.params.id
+                    },
+
+                    data: {
+
+                        amount,
+
+                        description,
+
+                        date:
+                            date
+                                ?
+                                new Date(date)
+                                :
+                                undefined,
+
+                        type,
+
+                        currency,
+
+                        categoryId
+
+                    }
+
+                })
+
+            res.json(tx)
+
+        }
+
+        catch (err) {
+
+            res.status(500).json({
+
+                message:
+                    err.message
+
+            })
+
+        }
+
+    }

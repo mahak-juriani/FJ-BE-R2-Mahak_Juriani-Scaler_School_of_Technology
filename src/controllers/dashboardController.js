@@ -1,56 +1,103 @@
 const prisma = require('../prisma/client')
+const currency =
+    require(
+        '../services/currencyService'
+    )
+exports.summary =
+    async (
+        req,
+        res
+    ) => {
 
-exports.summary = async (req, res) => {
+        try {
 
-    try {
+            const target =
 
-        const tx =
-            await prisma.transaction.findMany({
+                req.query.currency
+                ||
+                'INR'
 
-                where: {
-                    userId: req.user.id
-                }
+            const tx =
+
+                await prisma.transaction.findMany({
+
+                    where: {
+                        userId:
+                            req.user.id
+                    }
+
+                })
+
+            let income = 0
+            let expense = 0
+
+            for (
+
+                const t
+
+                of tx
+
+            ) {
+
+                const value =
+
+                    await currency.convert(
+
+                        t.amount,
+
+                        t.currency,
+
+                        target
+
+                    )
+
+                if (
+                    t.type
+                    ===
+                    'INCOME'
+                )
+
+                    income += value
+
+                else
+
+                    expense += value
+
+            }
+
+            res.json({
+
+                currency:
+                    target,
+
+                income:
+                    income.toFixed(2),
+
+                expense:
+                    expense.toFixed(2),
+
+                savings:
+                    (
+                        income -
+                        expense
+                    ).toFixed(2)
 
             })
 
-        let income = 0
-        let expense = 0
+        }
 
-        tx.forEach(t => {
+        catch (err) {
 
-            const amount = Number(t.amount)
+            res.status(500).json({
 
-            if (t.type === "INCOME")
-                income += amount
+                message:
+                    err.message
 
-            else
-                expense += amount
+            })
 
-        })
-
-        res.json({
-
-            income,
-
-            expense,
-
-            savings: income - expense,
-
-            totalTransactions: tx.length
-
-        })
+        }
 
     }
-
-    catch (err) {
-
-        res.status(500).json({
-            message: err.message
-        })
-
-    }
-
-}
 
 exports.monthly = async (req, res) => {
 

@@ -19,6 +19,11 @@ const budgetRoutes =
 const passport =
     require('./config/passport')
 
+const profileRoutes =
+    require('./routes/profileRoutes')
+
+const investmentRoutes =
+    require('./routes/investmentRoutes')
 
 
 const app = express()
@@ -66,5 +71,32 @@ app.use(
 )
 
 
+app.use(
+    '/api/profile',
+    profileRoutes
+)
 
+app.use(
+    '/api/investments',
+    investmentRoutes
+)
+
+
+app.get(
+    '/',
+    (req, res) => {
+
+        res.sendFile(
+
+            path.join(
+                __dirname,
+                'public',
+                'index.html'
+
+            )
+
+        )
+
+    }
+)
 module.exports = app

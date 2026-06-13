@@ -1,71 +1,146 @@
-let chart
+async function login() {
 
-async function loadDashboard(){
+    const payload = {
 
-const token=
-prompt("Enter JWT")
+        email:
+            document.getElementById(
+                'email'
+            ).value,
 
-const res=
-await fetch(
-'/api/dashboard/summary',
-{
-headers:{
-Authorization:`Bearer ${token}`
+        password:
+            document.getElementById(
+                'password'
+            ).value
+
+    }
+
+    console.log(payload)
+
+    const res =
+
+        await fetch(
+
+            '/api/auth/login',
+
+            {
+
+                method: 'POST',
+
+                headers: {
+
+                    'Content-Type':
+                        'application/json'
+
+                },
+
+                body:
+                    JSON.stringify(
+                        payload
+                    )
+
+            }
+
+        )
+
+    const data =
+
+        await res.json()
+
+    console.log(data)
+
+    if (
+
+        data.token
+
+    ) {
+
+        localStorage.setItem(
+
+            'token',
+
+            data.token
+
+        )
+
+        window.location =
+
+            '/dashboard.html'
+
+    }
+
+    else {
+
+        alert(
+
+            data.message
+
+            ||
+
+            'Login failed'
+
+        )
+
+    }
+
 }
-}
-)
 
-const data=
-await res.json()
+async function registerUser() {
 
-income.innerText=data.income
-expense.innerText=data.expense
-savings.innerText=data.savings
+    const name =
 
-if(chart){
-chart.destroy()
-}
+        prompt(
+            'Enter name'
+        )
 
-chart=
-new Chart(
+    const res =
 
-document.getElementById(
-'chart'
-),
+        await fetch(
 
-{
+            '/api/auth/register',
 
-type:'bar',
+            {
 
-data:{
+                method: 'POST',
 
-labels:[
-'Income',
-'Expense',
-'Savings'
-],
+                headers: {
 
-datasets:[{
+                    'Content-Type':
+                        'application/json'
 
-label:
-'Finance Summary',
+                },
 
-data:[
+                body:
+                    JSON.stringify({
 
-data.income,
+                        name,
 
-data.expense,
+                        email:
+                            document.getElementById(
+                                'email'
+                            ).value,
 
-data.savings
+                        password:
+                            document.getElementById(
+                                'password'
+                            ).value
 
-]
+                    })
 
-}]
+            }
 
-}
+        )
 
-}
+    const data =
+        await res.json()
 
-)
+    alert(
+
+        data.message
+
+        ||
+
+        'Registered'
+
+    )
 
 }

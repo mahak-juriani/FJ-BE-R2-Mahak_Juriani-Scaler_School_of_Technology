@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+
 <html>
 
 <head>
@@ -9,56 +10,55 @@ Finance Tracker
 
 <link
 rel="stylesheet"
-href="/style.css"
+href="style.css"
 />
-
-<script
-src="https://cdn.jsdelivr.net/npm/chart.js">
-</script>
 
 </head>
 
 <body>
 
-<h1>
-Personal Finance Tracker
-</h1>
+<div class="card">
 
-<button onclick="loadDashboard()">
-Load Dashboard
+<h2>
+Finance Tracker
+</h2>
+
+<input
+id="email"
+placeholder="Email"
+/>
+
+<input
+id="password"
+type="password"
+placeholder="Password"
+/>
+
+<button
+onclick="login()">
+
+Login
+
 </button>
 
-<div>
+<button
+onclick="registerUser()">
 
-Income:
-<span id="income">
--
-</span>
+Register
 
-</div>
+</button>
 
-<div>
+<a
+href="/api/auth/google">
 
-Expense:
-<span id="expense">
--
-</span>
+Continue with Google
+
+</a>
 
 </div>
 
-<div>
-
-Savings:
-<span id="savings">
--
-</span>
-
-</div>
-
-<canvas id="chart">
-</canvas>
-
-<script src="/app.js">
+<script
+src="app.js">
 
 </script>
 
