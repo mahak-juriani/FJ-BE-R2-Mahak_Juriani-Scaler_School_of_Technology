@@ -4,7 +4,7 @@ const budget =
         '../services/budgetService'
     )
 exports.create = async (req, res) => {
-
+    console.log(req.body)
     try {
 
         const {
@@ -79,6 +79,10 @@ exports.create = async (req, res) => {
 
 }
 
+console.log(
+'TRANSACTION CREATED'
+)
+console.log('transaction list')
 exports.list =
     async (req, res) => {
 
@@ -110,6 +114,7 @@ exports.list =
 
     }
 
+console.log('transaction delete')
 exports.delete =
     async (req, res) => {
 
@@ -130,7 +135,9 @@ exports.delete =
         })
 
     }
-
+console.log(
+    'UPLOAD RECEIPT'
+)
 exports.uploadReceipt = async (req, res) => {
 
     try {
@@ -182,7 +189,9 @@ exports.uploadReceipt = async (req, res) => {
     }
 
 }
-
+console.log(
+    'update'
+)
 exports.update =
     async (req, res) => {
 

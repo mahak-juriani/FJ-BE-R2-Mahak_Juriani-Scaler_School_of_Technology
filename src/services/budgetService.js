@@ -4,29 +4,48 @@ const prisma =
 const email =
     require('./emailService')
 
-exports.check =
+exports.checkBudget =
+
     async (
+
         userId,
+
         categoryId
+
     ) => {
 
-        console.log('CHECK START')
+        console.log(
+            'CHECK START'
+        )
 
         const budget =
+
             await prisma.budget.findFirst({
 
                 where: {
-                    userId,
-                    categoryId
-                },
 
-                include: {
-                    category: true
+                    userId,
+
+                    categoryId
+
                 }
 
             })
 
+        if (
+            !budget
+        ) {
+
+            console.log(
+                'NO BUDGET'
+            )
+
+            return
+
+        }
+
         const tx =
+
             await prisma.transaction.findMany({
 
                 where: {
@@ -35,7 +54,8 @@ exports.check =
 
                     categoryId,
 
-                    type: 'EXPENSE'
+                    type:
+                        'EXPENSE'
 
                 }
 
@@ -45,12 +65,15 @@ exports.check =
 
             tx.reduce(
 
-                (a, b) =>
+                (
+                    sum,
+                    t
+                ) =>
 
-                    a +
+                    sum +
 
                     Number(
-                        b.amount
+                        t.amount
                     ),
 
                 0
@@ -72,7 +95,8 @@ exports.check =
             spent >
 
             Number(
-                budget.limit)
+                budget.limit
+            )
 
         ) {
 
@@ -80,55 +104,61 @@ exports.check =
                 'OVER LIMIT'
             )
 
-            const user =
-
-                await prisma.user.findUnique({
-
-                    where: {
-                        id: userId
-                    }
-
-                })
-
-            console.log(
-                'SENDING EMAIL'
-            )
-
-            const exceededBy =
-                spent -
-                Number(
-                    budget.limit
-                )
-
             await email.send(
 
                 user.email,
 
-                '⚠️ Budget Alert',
+                'Budget Limit Exceeded',
+
+                `Spent ₹${spent}`,
 
                 `
-                Hello ${user.name || 'User'},
 
-                You exceeded your budget for:
+<h2>
 
-                ${budget.category.name}
+Budget Alert
 
-                Budget:
-                ₹${budget.limit}
+</h2>
 
-                Spent:
-                ₹${spent}
+<p>
 
-                Over Budget:
-                ₹${exceededBy}
+Category:
+<b>
 
-                Open the dashboard to review spending.
+${budget.category?.name}
 
-                — Personal Finance Tracker
-                `
+</b>
+
+</p>
+
+<p>
+
+Limit:
+₹${budget.limit}
+
+</p>
+
+<p>
+
+Spent:
+₹${spent}
+
+</p>
+
+<p>
+
+You crossed your monthly limit.
+
+</p>
+
+`
 
             )
 
         }
+
+        console.log(
+            'BUDGET CHECK DONE'
+        )
 
     }

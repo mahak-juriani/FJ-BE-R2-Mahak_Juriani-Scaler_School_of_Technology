@@ -3,99 +3,58 @@ const currency =
     require(
         '../services/currencyService'
     )
+
 exports.summary =
-    async (
-        req,
-        res
-    ) => {
 
-        try {
+    async (req, res) => {
 
-            const target =
+        const tx =
 
-                req.query.currency
-                ||
-                'INR'
+            await prisma.transaction.findMany({
 
-            const tx =
+                where: {
 
-                await prisma.transaction.findMany({
+                    userId:
+                        req.user.id
 
-                    where: {
-                        userId:
-                            req.user.id
-                    }
+                }
 
-                })
+            })
 
-            let income = 0
-            let expense = 0
+        let income = 0
 
-            for (
+        let expense = 0
 
-                const t
+        tx.forEach(t => {
 
-                of tx
+            if (
+                t.type === 'INCOME'
+            )
 
-            ) {
-
-                const value =
-
-                    await currency.convert(
-
-                        t.amount,
-
-                        t.currency,
-
-                        target
-
+                income +=
+                    Number(
+                        t.amount
                     )
 
-                if (
-                    t.type
-                    ===
-                    'INCOME'
-                )
+            else
 
-                    income += value
+                expense +=
+                    Number(
+                        t.amount
+                    )
 
-                else
+        })
 
-                    expense += value
+        res.json({
 
-            }
+            income,
 
-            res.json({
+            expense,
 
-                currency:
-                    target,
+            savings:
+                income - expense
 
-                income:
-                    income.toFixed(2),
-
-                expense:
-                    expense.toFixed(2),
-
-                savings:
-                    (
-                        income -
-                        expense
-                    ).toFixed(2)
-
-            })
-
-        }
-
-        catch (err) {
-
-            res.status(500).json({
-
-                message:
-                    err.message
-
-            })
-
-        }
+        })
 
     }
 

@@ -1,139 +1,115 @@
-<!DOCTYPE html>
+<!doctype html>
 
 <html>
+  <head>
+    <title>Dashboard</title>
 
-<head>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
 
-<title>
-Dashboard
-</title>
+  <body>
+    <h1>Finance Dashboard</h1>
 
-<link
-rel="stylesheet"
-href="style.css"
-/>
+    <button onclick="logout()">Logout</button>
 
-</head>
+    <h2>Overview</h2>
 
-<body>
+    <div>
+      <div>
+        Income
 
-<h1>
-Finance Dashboard
-</h1>
+        <div id="income">-</div>
+      </div>
 
-<button onclick="logout()">
-Logout
-</button>
+      <div>
+        Expense
 
-<div class="cards">
+        <div id="expense">-</div>
+      </div>
 
-<div class="card">
+      <div>
+        Savings
 
-<h3>
-Income
-</h3>
+        <div id="savings">-</div>
+      </div>
+    </div>
 
-<p id="income">
--
-</p>
+    <h2>Add Transaction</h2>
 
-</div>
+    <div>
+      <input id="amount" type="number" placeholder="Amount" />
 
-<div class="card">
+      <input id="description" placeholder="Salary / Dinner / Rent" />
 
-<h3>
-Expense
-</h3>
+      <select id="type">
+        <option value="INCOME">Income</option>
 
-<p id="expense">
--
-</p>
+        <option value="EXPENSE">Expense</option>
+      </select>
+      <div id="categoryBox">
+        <select id="txCategory">
+          <option value="Food">Food</option>
 
-</div>
+          <option value="Rent">Rent</option>
 
-<div class="card">
+          <option value="Shopping">Shopping</option>
 
-<h3>
-Savings
-</h3>
+          <option value="Groceries">Groceries</option>
 
-<p id="savings">
--
-</p>
+          <option value="Travel">Travel</option>
 
-</div>
+          <option value="Bills">Bills</option>
 
-</div>
+          <option value="Entertainment">Entertainment</option>
 
-<h2>
-Monthly Report
-</h2>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <button onclick="addTx()">Add Transaction</button>
+    </div>
 
-<table>
+    <h2>Previous Transactions</h2>
 
-<thead>
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Description</th>
+          <th>Type</th>
+          <th>Amount</th>
+          <th>Action</th>
+        </tr>
+      </thead>
 
-<tr>
+      <tbody id="tx"></tbody>
+    </table>
 
-<th>
-Month
-</th>
+    <h2>Budget</h2>
 
-<th>
-Income
-</th>
+    <div>
+      <input type="number" id="budgetLimit" placeholder="Monthly Limit" />
 
-<th>
-Expense
-</th>
+      <select id="budgetCategory">
+        <option value="Food">Food</option>
 
-<th>
-Savings
-</th>
+        <option value="Rent">Rent</option>
 
-</tr>
+        <option value="Shopping">Shopping</option>
 
-</thead>
+        <option value="Groceries">Groceries</option>
 
-<tbody
-id="report">
+        <option value="Travel">Travel</option>
 
-</tbody>
+        <option value="Bills">Bills</option>
 
-</table>
+        <option value="Entertainment">Entertainment</option>
 
-<script
-src="dashboard.js">
+        <option value="Other">Other</option>
+      </select>
 
-</script>
-<h2>
-Add Transaction
-</h2>
+      <button onclick="saveBudget()">Save Budget</button>
+    </div>
 
-<input
-id="amount"
-placeholder="Amount"
-/>
-
-<select
-id="type">
-
-<option>
-INCOME
-</option>
-
-<option>
-EXPENSE
-</option>
-
-</select>
-
-<button
-onclick="addTx()">
-
-Add
-
-</button>
-</body>
-
+    <script src="/dashboard.js"></script>
+  </body>
 </html>

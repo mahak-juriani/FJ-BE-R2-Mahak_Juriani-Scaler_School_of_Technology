@@ -1,62 +1,146 @@
-const prisma=
-require('../prisma/client')
+const prisma =
+    require('../prisma/client')
 
-exports.create=
-async(req,res)=>{
 
-const {
 
-categoryId,
+exports.create =
+    async (req, res) => {
 
-limit,
+        try {
 
-month,
+            const {
 
-year
+                categoryId,
 
-}=req.body
+                limit,
 
-const budget=
+                month,
 
-await prisma.budget.create({
+                year
 
-data:{
+            } = req.body
 
-categoryId,
+            console.log(req.body)
 
-limit,
+            let category =
 
-month,
+                await prisma.category.findFirst({
 
-year,
+                    where: {
 
-userId:req.user.id
+                        name:
+                            categoryId
 
-}
+                    }
 
-})
+                })
 
-res.status(201)
-.json(budget)
+            if (!category) {
 
-}
+                category =
 
-exports.progress=
-async(req,res)=>{
+                    await prisma.category.create({
 
-const budgets=
-await prisma.budget.findMany({
+                        data: {
 
-where:{
-userId:req.user.id
-},
+                            name:
+                                categoryId
 
-include:{
-category:true
-}
+                        }
 
-})
+                    })
 
-res.json(budgets)
+            }
 
-}
+            const budget =
+
+                await prisma.budget.create({
+
+                    data: {
+
+                        limit,
+
+                        month,
+
+                        year,
+
+                        categoryId:
+                            category.id,
+
+                        category: {
+
+                            connect: {
+
+                                id:
+                                    category.id
+
+                            }
+
+                        },
+
+                        user: {
+
+                            connect: {
+
+                                id:
+                                    req.user.id
+
+                            }
+
+                        }
+
+                    }
+
+                })
+
+            res
+                .status(201)
+                .json(budget)
+
+        }
+
+        catch (err) {
+
+            console.log(err)
+
+            res
+                .status(500)
+                .json({
+
+                    message:
+                        err.message
+
+                })
+
+        }
+
+    }
+
+exports.progress =
+
+    async (req, res) => {
+
+        const budgets =
+
+            await prisma.budget.findMany({
+
+                where: {
+
+                    userId:
+                        req.user.id
+
+                },
+
+                include: {
+
+                    category: true
+
+                }
+
+            })
+
+        res.json(
+            budgets
+        )
+
+    }

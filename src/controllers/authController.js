@@ -4,118 +4,118 @@ const bcrypt = require('bcrypt')
 
 const jwt = require('jsonwebtoken')
 
-exports.register = async (req,res)=>{
+exports.register = async (req, res) => {
 
-try{
+    try {
 
-const {name,email,password}=req.body
+        const { name, email, password } = req.body
 
-if(!name||!email||!password){
+        if (!name || !email || !password) {
 
-return res.status(400).json({
-message:"Missing fields"
-})
+            return res.status(400).json({
+                message: "Missing fields"
+            })
 
-}
+        }
 
-const existing=await prisma.user.findUnique({
-where:{email}
-})
+        const existing = await prisma.user.findUnique({
+            where: { email }
+        })
 
-if(existing){
+        if (existing) {
 
-return res.status(400).json({
-message:"User exists"
-})
+            return res.status(400).json({
+                message: "User exists"
+            })
 
-}
+        }
 
-const hashed=await bcrypt.hash(password,10)
+        const hashed = await bcrypt.hash(password, 10)
 
-const user=await prisma.user.create({
+        const user = await prisma.user.create({
 
-data:{
-name,
-email,
-password:hashed
-}
+            data: {
+                name,
+                email,
+                password: hashed
+            }
 
-})
+        })
 
-res.status(201).json({
-message:"Registered",
-id:user.id
-})
+        res.status(201).json({
+            message: "Registered",
+            id: user.id
+        })
 
-}
+    }
 
-catch(err){
+    catch (err) {
 
-res.status(500).json({
-message:err.message
-})
+        res.status(500).json({
+            message: err.message
+        })
 
-}
-
-}
-
-exports.login=async(req,res)=>{
-
-try{
-
-const {email,password}=req.body
-
-const user=await prisma.user.findUnique({
-where:{email}
-})
-
-if(!user){
-
-return res.status(401).json({
-message:"Invalid credentials"
-})
+    }
 
 }
 
-const match=await bcrypt.compare(
-password,
-user.password
-)
+exports.login = async (req, res) => {
 
-if(!match){
+    try {
 
-return res.status(401).json({
-message:"Invalid credentials"
-})
+        const { email, password } = req.body
 
-}
+        const user = await prisma.user.findUnique({
+            where: { email }
+        })
 
-const token=jwt.sign(
+        if (!user) {
 
-{
-id:user.id
-},
+            return res.status(401).json({
+                message: "Invalid credentials"
+            })
 
-process.env.JWT_SECRET,
+        }
 
-{
-expiresIn:"7d"
-}
+        const match = await bcrypt.compare(
+            password,
+            user.password
+        )
 
-)
+        if (!match) {
 
-res.json({
-token
-})
+            return res.status(401).json({
+                message: "Invalid credentials"
+            })
 
-}
+        }
 
-catch(err){
+        const token = jwt.sign(
 
-res.status(500).json({
-message:err.message
-})
+            {
+                id: user.id
+            },
 
-}
+            process.env.JWT_SECRET,
+
+            {
+                expiresIn: "7d"
+            }
+
+        )
+
+        res.json({
+            token
+        })
+
+    }
+
+    catch (err) {
+
+        res.status(500).json({
+            message: err.message
+        })
+
+    }
 
 }

@@ -1,18 +1,24 @@
 const sgMail =
-    require('@sendgrid/mail')
+    require(
+        '@sendgrid/mail'
+    )
 
 sgMail.setApiKey(
-    process.env.SENDGRID_API_KEY
+    process.env
+        .SENDGRID_API_KEY
 )
 
 exports.send =
+
     async (
 
         to,
 
         subject,
 
-        text
+        text,
+
+        html
 
     ) => {
 
@@ -25,17 +31,24 @@ exports.send =
                     to,
 
                     from:
-                        process.env.EMAIL_FROM,
+                        process.env
+                            .EMAIL_FROM,
 
                     subject,
 
-                    text
+                    text,
+
+                    html
 
                 })
 
             console.log(
+
                 'EMAIL STATUS',
-                response[0].statusCode
+
+                response[0]
+                    .statusCode
+
             )
 
         }
@@ -47,9 +60,13 @@ exports.send =
             )
 
             console.log(
+
                 err.response?.body
+
                 ||
+
                 err.message
+
             )
 
         }
