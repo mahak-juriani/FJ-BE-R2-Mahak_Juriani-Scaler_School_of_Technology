@@ -1,164 +1,68 @@
-const prisma =
-    require('../prisma/client')
+const prisma = require('../prisma/client')
+const emailService = require('./emailService')
 
-const email =
-    require('./emailService')
+/**
+ * Checks if the user has exceeded their budget for a given category this month.
+ * Sends an email notification if the budget is exceeded.
+ */
+exports.checkBudget = async (userId, categoryId) => {
+  if (!categoryId) return
 
-exports.checkBudget =
+  try {
+    const now = new Date()
+    const month = now.getMonth() + 1
+    const year = now.getFullYear()
 
-    async (
+    // Find budget for this category/month/year
+    const budget = await prisma.budget.findFirst({
+      where: { userId, categoryId, month, year },
+      include: { category: true }
+    })
 
+    if (!budget) return
+
+    // Sum all expense transactions for this category this month
+    const startOfMonth = new Date(year, month - 1, 1)
+    const endOfMonth = new Date(year, month, 1)
+
+    const transactions = await prisma.transaction.findMany({
+      where: {
         userId,
+        categoryId,
+        type: 'EXPENSE',
+        date: { gte: startOfMonth, lt: endOfMonth }
+      }
+    })
 
-        categoryId
+    const spent = transactions.reduce((sum, t) => sum + Number(t.amount), 0)
+    const limit = Number(budget.limit)
 
-    ) => {
+    console.log(`[BudgetCheck] Category: ${budget.category?.name}, Spent: ${spent}, Limit: ${limit}`)
 
-        console.log(
-            'CHECK START'
-        )
+    if (spent > limit) {
+      // Fetch user for email
+      const user = await prisma.user.findUnique({ where: { id: userId } })
+      if (!user?.email) return
 
-        const budget =
+      console.log(`[BudgetCheck] OVER LIMIT — sending email to ${user.email}`)
 
-            await prisma.budget.findFirst({
-
-                where: {
-
-                    userId,
-
-                    categoryId
-
-                }
-
-            })
-
-        if (
-            !budget
-        ) {
-
-            console.log(
-                'NO BUDGET'
-            )
-
-            return
-
-        }
-
-        const tx =
-
-            await prisma.transaction.findMany({
-
-                where: {
-
-                    userId,
-
-                    categoryId,
-
-                    type:
-                        'EXPENSE'
-
-                }
-
-            })
-
-        const spent =
-
-            tx.reduce(
-
-                (
-                    sum,
-                    t
-                ) =>
-
-                    sum +
-
-                    Number(
-                        t.amount
-                    ),
-
-                0
-
-            )
-
-        console.log(
-            'SPENT',
-            spent
-        )
-
-        console.log(
-            'LIMIT',
-            budget.limit
-        )
-
-        if (
-
-            spent >
-
-            Number(
-                budget.limit
-            )
-
-        ) {
-
-            console.log(
-                'OVER LIMIT'
-            )
-
-            await email.send(
-
-                user.email,
-
-                'Budget Limit Exceeded',
-
-                `Spent ₹${spent}`,
-
-                `
-
-<h2>
-
-Budget Alert
-
-</h2>
-
-<p>
-
-Category:
-<b>
-
-${budget.category?.name}
-
-</b>
-
-</p>
-
-<p>
-
-Limit:
-₹${budget.limit}
-
-</p>
-
-<p>
-
-Spent:
-₹${spent}
-
-</p>
-
-<p>
-
-You crossed your monthly limit.
-
-</p>
-
-`
-
-            )
-
-        }
-
-        console.log(
-            'BUDGET CHECK DONE'
-        )
-
+      await emailService.send(
+        user.email,
+        `⚠️ Budget Alert: ${budget.category?.name || 'Category'} limit exceeded`,
+        `You have spent ${spent} which exceeds your monthly limit of ${limit}.`,
+        `
+          <h2 style="color:#e74c3c">⚠️ Budget Limit Exceeded</h2>
+          <p><strong>Category:</strong> ${budget.category?.name || 'General'}</p>
+          <p><strong>Monthly Limit:</strong> ₹${limit.toFixed(2)}</p>
+          <p><strong>Total Spent This Month:</strong> ₹${spent.toFixed(2)}</p>
+          <p><strong>Over by:</strong> ₹${(spent - limit).toFixed(2)}</p>
+          <hr/>
+          <p style="color:#888">This is an automated alert from your Finance Tracker.</p>
+        `
+      )
     }
+  } catch (err) {
+    // Non-fatal — log but don't crash the transaction flow
+    console.error('[BudgetCheck] Error:', err.message)
+  }
+}

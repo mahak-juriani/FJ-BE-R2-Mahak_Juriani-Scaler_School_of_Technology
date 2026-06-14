@@ -1,146 +1,112 @@
-const prisma =
-    require('../prisma/client')
+const prisma = require('../prisma/client')
 
+// POST /api/budgets
+exports.create = async (req, res) => {
+  try {
+    const { categoryId, limit, month, year } = req.body
 
-
-exports.create =
-    async (req, res) => {
-
-        try {
-
-            const {
-
-                categoryId,
-
-                limit,
-
-                month,
-
-                year
-
-            } = req.body
-
-            console.log(req.body)
-
-            let category =
-
-                await prisma.category.findFirst({
-
-                    where: {
-
-                        name:
-                            categoryId
-
-                    }
-
-                })
-
-            if (!category) {
-
-                category =
-
-                    await prisma.category.create({
-
-                        data: {
-
-                            name:
-                                categoryId
-
-                        }
-
-                    })
-
-            }
-
-            const budget =
-
-                await prisma.budget.create({
-
-                    data: {
-
-                        limit,
-
-                        month,
-
-                        year,
-
-                        categoryId:
-                            category.id,
-
-                        category: {
-
-                            connect: {
-
-                                id:
-                                    category.id
-
-                            }
-
-                        },
-
-                        user: {
-
-                            connect: {
-
-                                id:
-                                    req.user.id
-
-                            }
-
-                        }
-
-                    }
-
-                })
-
-            res
-                .status(201)
-                .json(budget)
-
-        }
-
-        catch (err) {
-
-            console.log(err)
-
-            res
-                .status(500)
-                .json({
-
-                    message:
-                        err.message
-
-                })
-
-        }
-
+    if (!categoryId || !limit || !month || !year) {
+      return res.status(400).json({ message: 'categoryId, limit, month, and year are required' })
     }
 
-exports.progress =
+    // Verify the category belongs to this user
+    const category = await prisma.category.findFirst({
+      where: { id: categoryId, userId: req.user.id }
+    })
 
-    async (req, res) => {
-
-        const budgets =
-
-            await prisma.budget.findMany({
-
-                where: {
-
-                    userId:
-                        req.user.id
-
-                },
-
-                include: {
-
-                    category: true
-
-                }
-
-            })
-
-        res.json(
-            budgets
-        )
-
+    if (!category) {
+      return res.status(400).json({ message: 'Invalid category' })
     }
+
+    // Upsert: update if budget already exists for this category/month/year
+    const existing = await prisma.budget.findFirst({
+      where: { userId: req.user.id, categoryId, month: Number(month), year: Number(year) }
+    })
+
+    let budget
+    if (existing) {
+      budget = await prisma.budget.update({
+        where: { id: existing.id },
+        data: { limit: Number(limit).toFixed(2) },
+        include: { category: true }
+      })
+    } else {
+      budget = await prisma.budget.create({
+        data: {
+          limit: Number(limit).toFixed(2),
+          month: Number(month),
+          year: Number(year),
+          categoryId,
+          userId: req.user.id
+        },
+        include: { category: true }
+      })
+    }
+
+    res.status(201).json(budget)
+  } catch (err) {
+    console.error('[Budget.create]', err)
+    res.status(500).json({ message: err.message })
+  }
+}
+
+// GET /api/budgets/progress
+exports.progress = async (req, res) => {
+  try {
+    const now = new Date()
+    const month = Number(req.query.month) || now.getMonth() + 1
+    const year = Number(req.query.year) || now.getFullYear()
+
+    const budgets = await prisma.budget.findMany({
+      where: { userId: req.user.id, month, year },
+      include: { category: true }
+    })
+
+    // For each budget, calculate how much has been spent this month
+    const startOfMonth = new Date(year, month - 1, 1)
+    const endOfMonth = new Date(year, month, 1)
+
+    const result = await Promise.all(
+      budgets.map(async (b) => {
+        const transactions = await prisma.transaction.findMany({
+          where: {
+            userId: req.user.id,
+            categoryId: b.categoryId,
+            type: 'EXPENSE',
+            date: { gte: startOfMonth, lt: endOfMonth }
+          }
+        })
+
+        const spent = transactions.reduce((sum, t) => sum + Number(t.amount), 0)
+        const limit = Number(b.limit)
+        const percentage = limit > 0 ? Math.min((spent / limit) * 100, 200) : 0
+
+        return {
+          ...b,
+          spent: parseFloat(spent.toFixed(2)),
+          limit,
+          percentage: parseFloat(percentage.toFixed(1)),
+          isOverBudget: spent > limit
+        }
+      })
+    )
+
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ message: err.message })
+  }
+}
+
+// DELETE /api/budgets/:id
+exports.delete = async (req, res) => {
+  try {
+    const existing = await prisma.budget.findUnique({ where: { id: req.params.id } })
+    if (!existing || existing.userId !== req.user.id) {
+      return res.status(404).json({ message: 'Budget not found' })
+    }
+    await prisma.budget.delete({ where: { id: req.params.id } })
+    res.json({ message: 'Budget deleted' })
+  } catch (err) {
+    res.status(500).json({ message: err.message })
+  }
+}

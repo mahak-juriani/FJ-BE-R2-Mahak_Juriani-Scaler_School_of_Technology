@@ -1,51 +1,14 @@
-const router =
-    require('express').Router()
+const router = require('express').Router()
+const auth = require('../middleware/authMiddleware')
+const upload = require('../middleware/uploadMiddleware')
+const controller = require('../controllers/transactionController')
 
-const auth =
-    require('../middleware/authMiddleware')
+router.get('/', auth, controller.list)
+router.post('/', auth, controller.create)
+router.patch('/:id', auth, controller.update)
+router.delete('/:id', auth, controller.delete)
 
-const controller =
-    require(
-        '../controllers/transactionController'
-    )
+// Receipt upload: single file, field name "receipt"
+router.post('/receipt', auth, upload.single('receipt'), controller.uploadReceipt)
 
-const upload =
-    require('../middleware/uploadMiddleware')
-
-router.post(
-    '/',
-    auth,
-    controller.create
-)
-
-router.get(
-    '/',
-    auth,
-    controller.list
-)
-
-router.delete(
-    '/:id',
-    auth,
-    controller.delete
-)
-
-
-
-router.post(
-    '/receipt',
-    auth,
-    upload.any(),
-    controller.uploadReceipt
-)
-
-router.patch(
-
-    '/:id',
-
-    auth,
-
-    controller.update
-
-)
 module.exports = router

@@ -8,13 +8,14 @@ datasource db {
 }
 
 model User {
-  id        String   @id @default(uuid())
-  name      String
-  email     String   @unique
-  password  String?
-  provider  String   @default("LOCAL")
-  currency  String   @default("INR")
-  createdAt DateTime @default(now())
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  password     String?
+  googleId     String?  @unique
+  provider     String   @default("LOCAL")
+  currency     String   @default("INR")
+  createdAt    DateTime @default(now())
 
   transactions Transaction[]
   categories   Category[]
@@ -23,17 +24,16 @@ model User {
 }
 
 model Category {
-  id     String          @id @default(uuid())
-  name   String
-  type   TransactionType
-  userId String
+  id        String          @id @default(uuid())
+  name      String
+  type      TransactionType
+  userId    String
+  createdAt DateTime        @default(now())
 
-  user User @relation(fields: [userId], references: [id])
-
+  user         User          @relation(fields: [userId], references: [id])
   transactions Transaction[]
   budgets      Budget[]
 
-  createdAt DateTime @default(now())
 }
 
 model Transaction {
@@ -44,30 +44,29 @@ model Transaction {
   currency    String          @default("INR")
   type        TransactionType
   receiptUrl  String?
+  createdAt   DateTime        @default(now())
 
   userId     String
   categoryId String?
 
   user     User      @relation(fields: [userId], references: [id])
   category Category? @relation(fields: [categoryId], references: [id])
-
-  createdAt DateTime @default(now())
 }
 
 model Budget {
-  id    String  @id @default(uuid())
-  limit Decimal @db.Decimal(12, 2)
-  month Int
-  year  Int
+  id        String   @id @default(uuid())
+  limit     Decimal  @db.Decimal(12, 2)
+  month     Int
+  year      Int
+  createdAt DateTime @default(now())
 
   userId     String
   categoryId String
 
-  user User @relation(fields: [userId], references: [id])
-
+  user     User     @relation(fields: [userId], references: [id])
   category Category @relation(fields: [categoryId], references: [id])
 
-  createdAt DateTime @default(now())
+  @@unique([userId, categoryId, month, year])
 }
 
 enum TransactionType {
@@ -76,13 +75,12 @@ enum TransactionType {
 }
 
 model Investment {
-  id     String   @id @default(uuid())
-  name   String
-  amount Decimal  @db.Decimal(12, 2)
-  date   DateTime
+  id        String   @id @default(uuid())
+  name      String
+  amount    Decimal  @db.Decimal(12, 2)
+  date      DateTime
+  createdAt DateTime @default(now())
 
   userId String
   user   User   @relation(fields: [userId], references: [id])
-
-  createdAt DateTime @default(now())
 }
