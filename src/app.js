@@ -13,6 +13,7 @@ const budgetRoutes = require('./routes/budgetRoutes')
 const profileRoutes = require('./routes/profileRoutes')
 const investmentRoutes = require('./routes/investmentRoutes')
 const reportRoutes = require('./routes/reportRoutes')
+const recurringExpenseRoutes = require('./routes/recurringExpenseRoutes')
 
 const app = express()
 
@@ -38,6 +39,7 @@ app.use('/api/budgets', budgetRoutes)
 app.use('/api/profile', profileRoutes)
 app.use('/api/investments', investmentRoutes)
 app.use('/api/reports', reportRoutes)
+app.use('/api/recurring-expenses', recurringExpenseRoutes)
 
 // Fallback: serve index.html for any non-API route
 app.get('/', (req, res) => {

@@ -59,6 +59,7 @@ window.addEventListener('DOMContentLoaded', () => {
   loadSummary()
   loadTransactions()
   loadBudgetProgress()
+  loadRecurringExpenses()
 })
 
 // ─── Auth ────────────────────────────────────────────────────
@@ -81,6 +82,7 @@ function showSection(name) {
   // Lazy-load data when switching sections
   if (name === 'budgets') loadBudgetProgress()
   if (name === 'categories') loadCategories()
+  if (name === 'recurring') loadRecurringExpenses()
   if (name === 'overview') { loadSummary(); loadTransactions(); }
 }
 
@@ -259,23 +261,57 @@ function renderCategoryList() {
 
 function populateCategoryDropdowns(prefix = '') {
   const expenseCats = allCategories.filter(c => c.type === 'EXPENSE')
-  const allCats = allCategories
+  const incomeCats = allCategories.filter(c => c.type === 'INCOME')
 
   // Transaction category (changes with type)
   const txCat = document.getElementById(prefix ? `${prefix}-category` : 'tx-category')
   if (txCat) {
     const typeEl = document.getElementById(prefix ? `${prefix}-type` : 'tx-type')
     const type = typeEl?.value || 'EXPENSE'
-    const cats = type === 'EXPENSE' ? expenseCats : allCategories.filter(c => c.type === 'INCOME')
-    txCat.innerHTML = '<option value="">— No category —</option>' +
+    const cats = type === 'EXPENSE' ? expenseCats : incomeCats
+    const selectId = prefix ? `${prefix}-category` : 'tx-category'
+
+    txCat.innerHTML = '<option value="">— Select category —</option>' +
+      '<option value="__add__" style="font-weight: bold; color: var(--primary)">+ Add New Category</option>' +
       cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('')
+
+    // Add change listener for category selection
+    txCat.onchange = function() {
+      if (this.value === '__add__') {
+        showAddCategoryModal(`${prefix || 'tx'}-category`)
+        this.value = ''
+      }
+    }
   }
 
   // Budget category (expense only)
   const budgetCat = document.getElementById('budget-category')
   if (budgetCat && !prefix) {
     budgetCat.innerHTML = '<option value="">— Select category —</option>' +
+      '<option value="__add__" style="font-weight: bold; color: var(--primary)">+ Add New Category</option>' +
       expenseCats.map(c => `<option value="${c.id}">${c.name}</option>`).join('')
+
+    budgetCat.onchange = function() {
+      if (this.value === '__add__') {
+        showAddCategoryModal('budget-category')
+        this.value = ''
+      }
+    }
+  }
+
+  // Recurring category dropdown
+  const recCat = document.getElementById('rec-category')
+  if (recCat && !prefix) {
+    recCat.innerHTML = '<option value="">— Select category —</option>' +
+      '<option value="__add__" style="font-weight: bold; color: var(--primary)">+ Add New Category</option>' +
+      expenseCats.map(c => `<option value="${c.id}">${c.name}</option>`).join('')
+
+    recCat.onchange = function() {
+      if (this.value === '__add__') {
+        showAddCategoryModal('rec-category')
+        this.value = ''
+      }
+    }
   }
 }
 
@@ -287,11 +323,150 @@ function onTxTypeChange() {
   }
 }
 
-function onReceiptTypeChange() {
-  populateCategoryDropdowns('receipt')
-  const catGroup = document.getElementById('receipt-category-group')
-  if (catGroup) {
-    catGroup.style.display = document.getElementById('receipt-type').value === 'EXPENSE' ? 'block' : 'none'
+function quickAddIncome() {
+  document.getElementById('tx-type').value = 'INCOME'
+  onTxTypeChange()
+  showSection('transactions')
+  document.getElementById('tx-amount').focus()
+}
+
+function quickAddExpense() {
+  document.getElementById('tx-type').value = 'EXPENSE'
+  onTxTypeChange()
+  showSection('transactions')
+  document.getElementById('tx-amount').focus()
+}
+
+// ─── Quick Transaction Modal ──────────────────────────────────
+function showAddTransactionModal() {
+  const modal = document.getElementById('modal-quick-tx')
+  document.getElementById('modal-tx-date').value = new Date().toISOString().split('T')[0]
+  document.getElementById('modal-tx-type').value = 'EXPENSE'
+  onModalTxTypeChange()
+  modal.style.display = 'flex'
+  document.getElementById('modal-tx-amount').focus()
+}
+
+function closeQuickTxModal() {
+  document.getElementById('modal-quick-tx').style.display = 'none'
+}
+
+function onModalTxTypeChange() {
+  const catGroup = document.getElementById('modal-tx-cat-group')
+  const type = document.getElementById('modal-tx-type').value
+  catGroup.style.display = type === 'EXPENSE' ? 'block' : 'none'
+  if (type === 'EXPENSE') {
+    populateModalCategoryDropdown()
+  }
+}
+
+function populateModalCategoryDropdown() {
+  const select = document.getElementById('modal-tx-cat')
+  const expenseCats = allCategories.filter(c => c.type === 'EXPENSE')
+  select.innerHTML = '<option value="">— Select category —</option><option value="__add__">+ Add New Category</option>'
+  expenseCats.forEach(cat => {
+    const opt = document.createElement('option')
+    opt.value = cat.id
+    opt.textContent = cat.name
+    select.appendChild(opt)
+  })
+}
+
+function onModalCategoryChange() {
+  const val = document.getElementById('modal-tx-cat').value
+  if (val === '__add__') {
+    closeQuickTxModal()
+    showAddCategoryModal('quick-tx')
+  }
+}
+
+async function submitQuickTransaction() {
+  const amount = document.getElementById('modal-tx-amount').value
+  const description = document.getElementById('modal-tx-desc').value.trim()
+  const type = document.getElementById('modal-tx-type').value
+  const currency = document.getElementById('modal-tx-curr').value
+  const categoryId = type === 'EXPENSE' ? document.getElementById('modal-tx-cat').value : null
+  const date = document.getElementById('modal-tx-date').value
+
+  if (!amount || !date) {
+    toast('Amount and date are required', 'error')
+    return
+  }
+
+  try {
+    const res = await fetch(`${API}/api/transactions`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({
+        amount: Number(amount),
+        description,
+        type,
+        currency,
+        categoryId: categoryId || null,
+        date
+      })
+    })
+
+    const data = await res.json()
+    if (!res.ok) {
+      toast(data.message || 'Failed to add transaction', 'error')
+      return
+    }
+
+    closeQuickTxModal()
+    await loadTransactions()
+    await loadSummary()
+    toast('Transaction created!', 'success')
+  } catch (e) {
+    toast('Error creating transaction', 'error')
+  }
+}
+
+// ─── Add Category Modal ────────────────────────────────────────
+function showAddCategoryModal(source = null) {
+  const modal = document.getElementById('modal-add-cat')
+  modal.dataset.source = source || 'quick-tx'
+  modal.style.display = 'flex'
+  document.getElementById('modal-cat-name').focus()
+}
+
+function closeAddCategoryModal() {
+  document.getElementById('modal-add-cat').style.display = 'none'
+}
+
+async function submitQuickCategory() {
+  const name = document.getElementById('modal-cat-name').value.trim()
+  const type = document.getElementById('modal-cat-type').value
+
+  if (!name) {
+    toast('Category name is required', 'error')
+    return
+  }
+
+  try {
+    const res = await fetch(`${API}/api/categories`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ name, type })
+    })
+
+    const data = await res.json()
+    if (!res.ok) {
+      toast(data.message || 'Failed to add category', 'error')
+      return
+    }
+
+    closeAddCategoryModal()
+    await loadCategories()
+    toast(`Category "${name}" created!`, 'success')
+
+    // Reopen quick transaction modal if that was the source
+    const modal = document.getElementById('modal-add-cat')
+    if (modal.dataset.source === 'quick-tx') {
+      setTimeout(() => showAddTransactionModal(), 300)
+    }
+  } catch (e) {
+    toast('Error creating category', 'error')
   }
 }
 
@@ -388,6 +563,8 @@ async function addTransaction() {
   const currency = document.getElementById('tx-currency').value
   const categoryId = document.getElementById('tx-category').value || null
   const date = document.getElementById('tx-date').value
+  const fileInput = document.getElementById('tx-file')
+  const file = fileInput?.files[0]
 
   if (!amount || !date) { toast('Amount and date are required', 'error'); return }
 
@@ -395,11 +572,33 @@ async function addTransaction() {
   btn.disabled = true; btn.textContent = 'Adding…'
 
   try {
-    const res = await fetch(`${API}/api/transactions`, {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify({ amount: Number(amount), description, type, currency, categoryId, date })
-    })
+    let res
+
+    if (file) {
+      // With receipt
+      const formData = new FormData()
+      formData.append('amount', amount)
+      formData.append('description', description)
+      formData.append('type', type)
+      formData.append('currency', currency)
+      formData.append('categoryId', categoryId || '')
+      formData.append('date', date)
+      formData.append('receipt', file)
+
+      res = await fetch(`${API}/api/transactions/with-receipt`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData
+      })
+    } else {
+      // Without receipt
+      res = await fetch(`${API}/api/transactions`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ amount: Number(amount), description, type, currency, categoryId, date })
+      })
+    }
+
     const data = await res.json()
     if (!res.ok) { toast(data.message || 'Failed to add transaction', 'error'); return }
 
@@ -407,6 +606,8 @@ async function addTransaction() {
     document.getElementById('tx-amount').value = ''
     document.getElementById('tx-description').value = ''
     document.getElementById('tx-date').value = new Date().toISOString().split('T')[0]
+    document.getElementById('tx-category').value = ''
+    if (fileInput) fileInput.value = ''
 
     await loadTransactions()
     await loadSummary()
@@ -454,61 +655,6 @@ async function editTransaction(id) {
     toast('Transaction updated', 'success')
   } catch (e) {
     toast('Error updating transaction', 'error')
-  }
-}
-
-// ─── Receipt Upload ───────────────────────────────────────────
-async function createTransactionWithReceipt() {
-  const amount = document.getElementById('receipt-amount').value.trim()
-  const description = document.getElementById('receipt-description').value.trim()
-  const type = document.getElementById('receipt-type').value
-  const currency = document.getElementById('receipt-currency').value
-  const categoryId = document.getElementById('receipt-category').value
-  const date = document.getElementById('receipt-date').value
-  const fileInput = document.getElementById('receipt-file')
-  const file = fileInput.files[0]
-
-  if (!amount || !date) { toast('Amount and date are required', 'error'); return }
-  if (!file) { toast('Please select a receipt file', 'error'); return }
-
-  const btn = document.getElementById('btn-upload-receipt')
-  btn.disabled = true; btn.textContent = 'Creating…'
-
-  try {
-    const formData = new FormData()
-    formData.append('amount', amount)
-    formData.append('description', description)
-    formData.append('type', type)
-    formData.append('currency', currency)
-    formData.append('categoryId', categoryId || '')
-    formData.append('date', date)
-    formData.append('receipt', file)
-
-    const res = await fetch(`${API}/api/transactions/with-receipt`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-      body: formData
-    })
-    const data = await res.json()
-    if (!res.ok) { toast(data.message || 'Failed', 'error'); return }
-
-    // Clear form
-    document.getElementById('receipt-amount').value = ''
-    document.getElementById('receipt-description').value = ''
-    document.getElementById('receipt-date').value = new Date().toISOString().split('T')[0]
-    document.getElementById('receipt-category').value = ''
-    fileInput.value = ''
-
-    const resultEl = document.getElementById('receipt-result')
-    resultEl.style.display = 'block'
-    resultEl.innerHTML = `✅ Transaction created with receipt!`
-
-    await loadTransactions()
-    toast('Transaction created!', 'success')
-  } catch (e) {
-    toast('Error creating transaction', 'error')
-  } finally {
-    btn.disabled = false; btn.textContent = 'Create Transaction'
   }
 }
 
@@ -616,5 +762,105 @@ async function generateReport() {
     toast(`Report for ${new Date(year, month - 1).toLocaleString('default', { month: 'long' })} ${year} generated!`, 'success')
   } catch (e) {
     toast('Error generating report', 'error')
+  }
+}
+
+// ─── Recurring Expenses ─────────────────────────────────────────
+async function loadRecurringExpenses() {
+  try {
+    const res = await fetch(`${API}/api/recurring-expenses`, { headers: authHeaders() })
+    const data = await res.json()
+    renderRecurringExpensesList(data)
+  } catch (e) {
+    console.error('Failed to load recurring expenses', e)
+  }
+}
+
+function renderRecurringExpensesList(expenses) {
+  const list = document.getElementById('rec-list')
+  if (!expenses.length) {
+    list.innerHTML = '<div class="empty-state"><div class="empty-icon">🔄</div>No recurring expenses yet.</div>'
+    return
+  }
+
+  list.innerHTML = expenses.map(exp => {
+    const next = new Date(exp.nextDueDate).toLocaleDateString('en-IN')
+    const sym = currencySymbol(exp.currency)
+    return `
+      <div class="budget-item">
+        <div class="budget-header">
+          <span class="budget-name">${exp.name} ${exp.category?.name ? `(${exp.category.name})` : ''}</span>
+          <span style="font-size:12px;color:var(--text-muted)">${exp.frequency}</span>
+        </div>
+        <div class="budget-amounts mt-4">
+          Amount: <strong>${sym}${Number(exp.amount).toFixed(2)}</strong>
+          <span style="float:right">Due: ${next}</span>
+        </div>
+        <div style="margin-top:8px">
+          <button class="btn-secondary btn-sm" onclick="editRecurringExpense('${exp.id}')">Edit</button>
+          <button class="btn-danger btn-sm" style="margin-left:4px" onclick="deleteRecurringExpense('${exp.id}')">Delete</button>
+        </div>
+      </div>`
+  }).join('')
+}
+
+async function addRecurringExpense() {
+  const name = document.getElementById('rec-name').value.trim()
+  const amount = document.getElementById('rec-amount').value
+  const currency = document.getElementById('rec-currency').value
+  const frequency = document.getElementById('rec-frequency').value
+  const categoryId = document.getElementById('rec-category').value || null
+  const nextDueDate = document.getElementById('rec-duedate').value
+
+  if (!name || !amount || !frequency || !nextDueDate) {
+    toast('Please fill all required fields', 'error')
+    return
+  }
+
+  try {
+    const res = await fetch(`${API}/api/recurring-expenses`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({
+        name,
+        amount: Number(amount),
+        currency,
+        frequency,
+        categoryId,
+        nextDueDate
+      })
+    })
+    const data = await res.json()
+    if (!res.ok) { toast(data.message || 'Failed to add', 'error'); return }
+
+    document.getElementById('rec-name').value = ''
+    document.getElementById('rec-amount').value = ''
+    document.getElementById('rec-duedate').value = ''
+    document.getElementById('rec-category').value = ''
+
+    await loadRecurringExpenses()
+    toast('Recurring expense added!', 'success')
+  } catch (e) {
+    toast('Error adding recurring expense', 'error')
+  }
+}
+
+async function editRecurringExpense(id) {
+  // Simple implementation - user can delete and re-add for now
+  toast('Edit via delete and re-add for now', 'info')
+}
+
+async function deleteRecurringExpense(id) {
+  if (!confirm('Delete this recurring expense?')) return
+  try {
+    const res = await fetch(`${API}/api/recurring-expenses/${id}`, {
+      method: 'DELETE',
+      headers: authHeaders()
+    })
+    if (!res.ok) { toast('Failed to delete', 'error'); return }
+    await loadRecurringExpenses()
+    toast('Deleted', 'success')
+  } catch (e) {
+    toast('Error deleting', 'error')
   }
 }

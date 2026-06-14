@@ -31,6 +31,30 @@ passport.use(
               provider: 'GOOGLE'
             }
           })
+
+          // Create default categories
+          const defaultCategories = [
+            { name: 'Salary', type: 'INCOME' },
+            { name: 'Freelance', type: 'INCOME' },
+            { name: 'Dividend', type: 'INCOME' },
+            { name: 'Rental Income', type: 'INCOME' },
+            { name: 'Food', type: 'EXPENSE' },
+            { name: 'Transportation', type: 'EXPENSE' },
+            { name: 'Utilities', type: 'EXPENSE' },
+            { name: 'Entertainment', type: 'EXPENSE' },
+            { name: 'Healthcare', type: 'EXPENSE' },
+            { name: 'Shopping', type: 'EXPENSE' },
+            { name: 'Rent', type: 'EXPENSE' },
+            { name: 'Subscriptions', type: 'EXPENSE' }
+          ]
+
+          await Promise.all(
+            defaultCategories.map(cat =>
+              prisma.category.create({
+                data: { ...cat, userId: user.id }
+              })
+            )
+          )
         } else if (!user.googleId) {
           // Existing email user linking their Google account
           user = await prisma.user.update({

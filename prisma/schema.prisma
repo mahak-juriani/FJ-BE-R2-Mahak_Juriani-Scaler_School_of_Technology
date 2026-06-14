@@ -17,23 +17,11 @@ model User {
   currency     String   @default("INR")
   createdAt    DateTime @default(now())
 
-  transactions Transaction[]
-  categories   Category[]
-  budgets      Budget[]
-  investments  Investment[]
-}
-
-model Category {
-  id        String          @id @default(uuid())
-  name      String
-  type      TransactionType
-  userId    String
-  createdAt DateTime        @default(now())
-
-  user         User          @relation(fields: [userId], references: [id])
-  transactions Transaction[]
-  budgets      Budget[]
-
+  transactions      Transaction[]
+  categories        Category[]
+  budgets           Budget[]
+  investments       Investment[]
+  recurringExpenses RecurringExpense[]
 }
 
 model Transaction {
@@ -74,6 +62,13 @@ enum TransactionType {
   EXPENSE
 }
 
+enum RecurrenceFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
 model Investment {
   id        String   @id @default(uuid())
   name      String
@@ -83,4 +78,34 @@ model Investment {
 
   userId String
   user   User   @relation(fields: [userId], references: [id])
+}
+
+model RecurringExpense {
+  id        String                @id @default(uuid())
+  name      String
+  amount    Decimal               @db.Decimal(12, 2)
+  currency  String                @default("INR")
+  frequency RecurrenceFrequency
+  isActive  Boolean               @default(true)
+  createdAt DateTime              @default(now())
+  nextDueDate DateTime
+
+  userId     String
+  categoryId String?
+
+  user     User      @relation(fields: [userId], references: [id])
+  category Category? @relation(fields: [categoryId], references: [id])
+}
+
+model Category {
+  id        String          @id @default(uuid())
+  name      String
+  type      TransactionType
+  userId    String
+  createdAt DateTime        @default(now())
+
+  user              User                 @relation(fields: [userId], references: [id])
+  transactions      Transaction[]
+  budgets           Budget[]
+  recurringExpenses RecurringExpense[]
 }

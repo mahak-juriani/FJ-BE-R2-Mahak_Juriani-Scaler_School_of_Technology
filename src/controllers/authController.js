@@ -25,7 +25,7 @@ exports.register = async (req, res) => {
         if (existing) {
 
             return res.status(400).json({
-                message: "User exists"
+                message: "User already present in the system, please sign in to continue"
             })
 
         }
@@ -41,6 +41,32 @@ exports.register = async (req, res) => {
             }
 
         })
+
+        // Create default categories
+        const defaultCategories = [
+          // Income categories
+          { name: 'Salary', type: 'INCOME' },
+          { name: 'Freelance', type: 'INCOME' },
+          { name: 'Dividend', type: 'INCOME' },
+          { name: 'Rental Income', type: 'INCOME' },
+          // Expense categories
+          { name: 'Food', type: 'EXPENSE' },
+          { name: 'Transportation', type: 'EXPENSE' },
+          { name: 'Utilities', type: 'EXPENSE' },
+          { name: 'Entertainment', type: 'EXPENSE' },
+          { name: 'Healthcare', type: 'EXPENSE' },
+          { name: 'Shopping', type: 'EXPENSE' },
+          { name: 'Rent', type: 'EXPENSE' },
+          { name: 'Subscriptions', type: 'EXPENSE' }
+        ]
+
+        await Promise.all(
+          defaultCategories.map(cat =>
+            prisma.category.create({
+              data: { ...cat, userId: user.id }
+            })
+          )
+        )
 
         res.status(201).json({
             message: "Registered",

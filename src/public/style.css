@@ -107,6 +107,21 @@ body {
 }
 .btn-google:hover { border-color: var(--primary); background: var(--primary-glow); }
 
+.fab {
+  position: fixed; bottom: 30px; right: 30px;
+  width: 56px; height: 56px;
+  background: var(--primary); color: #fff;
+  border: none; border-radius: 50%;
+  font-size: 28px; font-weight: bold;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: all 0.2s;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 100;
+}
+.fab:hover { background: var(--primary-dark); transform: scale(1.1); box-shadow: 0 6px 32px rgba(108, 99, 255, 0.4); }
+.fab:active { transform: scale(0.95); }
+
 .error-msg { color: var(--danger); font-size: 13px; text-align: center; margin-top: 12px; }
 .success-msg { color: var(--success); font-size: 13px; text-align: center; margin-top: 12px; }
 
@@ -264,3 +279,53 @@ tbody tr:last-child { border-bottom: none; }
 /* Receipt link */
 .receipt-link { color: var(--primary); font-size: 12px; text-decoration: none; }
 .receipt-link:hover { text-decoration: underline; }
+
+/* =============================================
+   MODALS
+   ============================================= */
+.modal {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 1000;
+}
+
+.modal-overlay {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.modal-content {
+  position: relative; background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); max-width: 500px; width: 90%;
+  max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow);
+  animation: slideUp 0.3s ease;
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.modal-header {
+  padding: 20px; border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+}
+
+.modal-header h3 { margin: 0; font-size: 18px; font-weight: 600; }
+
+.modal-close {
+  background: none; border: none; color: var(--text-muted);
+  font-size: 24px; cursor: pointer; transition: color 0.2s;
+  padding: 0; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+}
+
+.modal-close:hover { color: var(--text); }
+
+.modal-body {
+  padding: 20px;
+}
+
+.modal-footer {
+  padding: 16px 20px; border-top: 1px solid var(--border);
+  display: flex; justify-content: flex-end; gap: 12px;
+}
