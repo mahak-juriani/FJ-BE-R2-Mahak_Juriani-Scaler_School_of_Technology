@@ -1,5 +1,5 @@
 const prisma = require('../prisma/client')
-const { checkBudget } = require('../services/budgetService')
+const { checkBudget, checkSavings } = require('../services/budgetService')
 
 // POST /api/transactions
 exports.create = async (req, res) => {
@@ -46,6 +46,11 @@ exports.create = async (req, res) => {
         console.error('[create] budget check failed:', err.message)
       )
     }
+
+    // Check monthly savings — non-blocking
+    checkSavings(req.user.id).catch(err =>
+      console.error('[create] savings check failed:', err.message)
+    )
 
     res.status(201).json(tx)
   } catch (err) {
@@ -128,7 +133,73 @@ exports.delete = async (req, res) => {
   }
 }
 
+// POST /api/transactions/with-receipt (multipart/form-data)
+// Creates transaction + uploads receipt in one step
+exports.createWithReceipt = async (req, res) => {
+  try {
+    const file = req.file
+    const { amount, description, date, type, currency, categoryId } = req.body
+
+    // Validate required fields
+    if (amount === undefined || amount === null || !type || !date) {
+      return res.status(400).json({ message: 'amount, type, and date are required' })
+    }
+
+    if (!file) {
+      return res.status(400).json({ message: 'receipt file is required' })
+    }
+
+    const parsedAmount = Number(amount)
+
+    // Allow negative amounts for EXPENSE (refunds), reject negative for INCOME
+    if (type === 'INCOME' && parsedAmount < 0) {
+      return res.status(400).json({ message: 'Income amount cannot be negative' })
+    }
+
+    // Validate category if provided
+    if (categoryId) {
+      const category = await prisma.category.findUnique({ where: { id: categoryId } })
+      if (!category) {
+        return res.status(400).json({ message: 'Invalid category' })
+      }
+    }
+
+    // Create transaction with receipt
+    const tx = await prisma.transaction.create({
+      data: {
+        amount: parsedAmount.toFixed(2),
+        description: description || null,
+        date: new Date(date),
+        type,
+        currency: currency || 'INR',
+        categoryId: categoryId || null,
+        receiptUrl: `/uploads/${file.filename}`,
+        userId: req.user.id
+      },
+      include: { category: true }
+    })
+
+    // Check budget after creating expense — non-blocking
+    if (type === 'EXPENSE' && categoryId) {
+      checkBudget(req.user.id, categoryId).catch(err =>
+        console.error('[createWithReceipt] budget check failed:', err.message)
+      )
+    }
+
+    // Check monthly savings — non-blocking
+    checkSavings(req.user.id).catch(err =>
+      console.error('[createWithReceipt] savings check failed:', err.message)
+    )
+
+    res.status(201).json({ message: 'Transaction created with receipt', transaction: tx })
+  } catch (err) {
+    console.error('[Transaction.createWithReceipt]', err)
+    res.status(500).json({ message: err.message })
+  }
+}
+
 // POST /api/transactions/receipt  (multipart/form-data, field: receipt)
+// Legacy: attach receipt to existing transaction
 exports.uploadReceipt = async (req, res) => {
   try {
     const file = req.file

@@ -36,6 +36,8 @@ window.addEventListener('DOMContentLoaded', () => {
   const today = new Date()
   const txDateEl = document.getElementById('tx-date')
   if (txDateEl) txDateEl.value = today.toISOString().split('T')[0]
+  const receiptDateEl = document.getElementById('receipt-date')
+  if (receiptDateEl) receiptDateEl.value = today.toISOString().split('T')[0]
 
   const budgetMonthEl = document.getElementById('budget-month')
   const budgetYearEl = document.getElementById('budget-year')
@@ -134,9 +136,98 @@ async function loadSummary() {
     document.getElementById('total-income').textContent = formatAmount(data.totalIncome, currency)
     document.getElementById('total-expense').textContent = formatAmount(data.totalExpense, currency)
     document.getElementById('total-savings').textContent = formatAmount(data.totalSavings, currency)
+
+    // Update charts
+    updateOverviewChart(data.monthlyTrend)
+    updateCategoryChart(data.expenseByCategory)
   } catch (e) {
     console.error('Summary load failed', e)
   }
+}
+
+let overviewChart = null
+let categoryChart = null
+
+function updateOverviewChart(monthlyTrend) {
+  const ctx = document.getElementById('chart-overview')?.getContext('2d')
+  if (!ctx) return
+
+  const months = monthlyTrend.map(d => d.month.slice(5))
+  const income = monthlyTrend.map(d => d.income)
+  const expense = monthlyTrend.map(d => d.expense)
+
+  if (overviewChart) overviewChart.destroy()
+
+  overviewChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: months,
+      datasets: [
+        {
+          label: 'Income',
+          data: income,
+          borderColor: '#27ae60',
+          backgroundColor: 'rgba(39, 174, 96, 0.1)',
+          tension: 0.4
+        },
+        {
+          label: 'Expenses',
+          data: expense,
+          borderColor: '#e74c3c',
+          backgroundColor: 'rgba(231, 76, 60, 0.1)',
+          tension: 0.4
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'top',
+          labels: { usePointStyle: true, padding: 20 }
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: { callback: v => '₹' + v.toLocaleString() }
+        }
+      }
+    }
+  })
+}
+
+function updateCategoryChart(expenseByCategory) {
+  const ctx = document.getElementById('chart-category')?.getContext('2d')
+  if (!ctx || !expenseByCategory.length) return
+
+  const categories = expenseByCategory.slice(0, 5).map(c => c.category)
+  const amounts = expenseByCategory.slice(0, 5).map(c => c.amount)
+  const colors = ['#3498db', '#e74c3c', '#f39c12', '#9b59b6', '#1abc9c']
+
+  if (categoryChart) categoryChart.destroy()
+
+  categoryChart = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: categories,
+      datasets: [{
+        data: amounts,
+        backgroundColor: colors
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'right',
+          labels: { padding: 20 }
+        }
+      }
+    }
+  })
 }
 
 // ─── Categories ──────────────────────────────────────────────
@@ -166,14 +257,15 @@ function renderCategoryList() {
   `).join('')
 }
 
-function populateCategoryDropdowns() {
+function populateCategoryDropdowns(prefix = '') {
   const expenseCats = allCategories.filter(c => c.type === 'EXPENSE')
   const allCats = allCategories
 
   // Transaction category (changes with type)
-  const txCat = document.getElementById('tx-category')
+  const txCat = document.getElementById(prefix ? `${prefix}-category` : 'tx-category')
   if (txCat) {
-    const type = document.getElementById('tx-type')?.value || 'EXPENSE'
+    const typeEl = document.getElementById(prefix ? `${prefix}-type` : 'tx-type')
+    const type = typeEl?.value || 'EXPENSE'
     const cats = type === 'EXPENSE' ? expenseCats : allCategories.filter(c => c.type === 'INCOME')
     txCat.innerHTML = '<option value="">— No category —</option>' +
       cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('')
@@ -181,7 +273,7 @@ function populateCategoryDropdowns() {
 
   // Budget category (expense only)
   const budgetCat = document.getElementById('budget-category')
-  if (budgetCat) {
+  if (budgetCat && !prefix) {
     budgetCat.innerHTML = '<option value="">— Select category —</option>' +
       expenseCats.map(c => `<option value="${c.id}">${c.name}</option>`).join('')
   }
@@ -192,6 +284,14 @@ function onTxTypeChange() {
   const catGroup = document.getElementById('tx-category-group')
   if (catGroup) {
     catGroup.style.display = document.getElementById('tx-type').value === 'EXPENSE' ? 'block' : 'none'
+  }
+}
+
+function onReceiptTypeChange() {
+  populateCategoryDropdowns('receipt')
+  const catGroup = document.getElementById('receipt-category-group')
+  if (catGroup) {
+    catGroup.style.display = document.getElementById('receipt-type').value === 'EXPENSE' ? 'block' : 'none'
   }
 }
 
@@ -358,41 +458,57 @@ async function editTransaction(id) {
 }
 
 // ─── Receipt Upload ───────────────────────────────────────────
-async function uploadReceipt() {
-  const transactionId = document.getElementById('receipt-tx-id').value.trim()
+async function createTransactionWithReceipt() {
+  const amount = document.getElementById('receipt-amount').value.trim()
+  const description = document.getElementById('receipt-description').value.trim()
+  const type = document.getElementById('receipt-type').value
+  const currency = document.getElementById('receipt-currency').value
+  const categoryId = document.getElementById('receipt-category').value
+  const date = document.getElementById('receipt-date').value
   const fileInput = document.getElementById('receipt-file')
   const file = fileInput.files[0]
 
-  if (!transactionId) { toast('Please enter a Transaction ID', 'error'); return }
-  if (!file) { toast('Please select a file', 'error'); return }
+  if (!amount || !date) { toast('Amount and date are required', 'error'); return }
+  if (!file) { toast('Please select a receipt file', 'error'); return }
 
   const btn = document.getElementById('btn-upload-receipt')
-  btn.disabled = true; btn.textContent = 'Uploading…'
+  btn.disabled = true; btn.textContent = 'Creating…'
 
   try {
     const formData = new FormData()
+    formData.append('amount', amount)
+    formData.append('description', description)
+    formData.append('type', type)
+    formData.append('currency', currency)
+    formData.append('categoryId', categoryId || '')
+    formData.append('date', date)
     formData.append('receipt', file)
-    formData.append('transactionId', transactionId)
 
-    const res = await fetch(`${API}/api/transactions/receipt`, {
+    const res = await fetch(`${API}/api/transactions/with-receipt`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}` }, // no Content-Type for multipart
+      headers: { Authorization: `Bearer ${token}` },
       body: formData
     })
     const data = await res.json()
-    if (!res.ok) { toast(data.message || 'Upload failed', 'error'); return }
+    if (!res.ok) { toast(data.message || 'Failed', 'error'); return }
+
+    // Clear form
+    document.getElementById('receipt-amount').value = ''
+    document.getElementById('receipt-description').value = ''
+    document.getElementById('receipt-date').value = new Date().toISOString().split('T')[0]
+    document.getElementById('receipt-category').value = ''
+    fileInput.value = ''
 
     const resultEl = document.getElementById('receipt-result')
     resultEl.style.display = 'block'
-    resultEl.innerHTML = `✅ Receipt saved: <a class="receipt-link" href="${data.receiptUrl}" target="_blank">View Receipt</a>`
-    document.getElementById('receipt-tx-id').value = ''
-    fileInput.value = ''
+    resultEl.innerHTML = `✅ Transaction created with receipt!`
+
     await loadTransactions()
-    toast('Receipt uploaded!', 'success')
+    toast('Transaction created!', 'success')
   } catch (e) {
-    toast('Error uploading receipt', 'error')
+    toast('Error creating transaction', 'error')
   } finally {
-    btn.disabled = false; btn.textContent = 'Upload Receipt'
+    btn.disabled = false; btn.textContent = 'Create Transaction'
   }
 }
 

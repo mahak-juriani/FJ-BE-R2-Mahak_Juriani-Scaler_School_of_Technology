@@ -8,7 +8,10 @@ router.post('/', auth, controller.create)
 router.patch('/:id', auth, controller.update)
 router.delete('/:id', auth, controller.delete)
 
-// Receipt upload: single file, field name "receipt"
+// Create transaction + upload receipt in one step
+router.post('/with-receipt', auth, upload.single('receipt'), controller.createWithReceipt)
+
+// Legacy: attach receipt to existing transaction
 router.post('/receipt', auth, upload.single('receipt'), controller.uploadReceipt)
 
 module.exports = router
