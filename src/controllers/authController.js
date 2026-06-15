@@ -49,15 +49,25 @@ exports.register = async (req, res) => {
           { name: 'Freelance', type: 'INCOME' },
           { name: 'Dividend', type: 'INCOME' },
           { name: 'Rental Income', type: 'INCOME' },
+          { name: 'Bonus', type: 'INCOME' },
+          { name: 'Refund', type: 'INCOME' },
+          { name: 'Interest', type: 'INCOME' },
           // Expense categories
-          { name: 'Food', type: 'EXPENSE' },
+          { name: 'Food & Dining', type: 'EXPENSE' },
           { name: 'Transportation', type: 'EXPENSE' },
           { name: 'Utilities', type: 'EXPENSE' },
           { name: 'Entertainment', type: 'EXPENSE' },
           { name: 'Healthcare', type: 'EXPENSE' },
           { name: 'Shopping', type: 'EXPENSE' },
           { name: 'Rent', type: 'EXPENSE' },
-          { name: 'Subscriptions', type: 'EXPENSE' }
+          { name: 'Subscriptions', type: 'EXPENSE' },
+          { name: 'Insurance', type: 'EXPENSE' },
+          { name: 'Education', type: 'EXPENSE' },
+          { name: 'Clothing', type: 'EXPENSE' },
+          { name: 'Groceries', type: 'EXPENSE' },
+          { name: 'Phone Bill', type: 'EXPENSE' },
+          { name: 'Internet', type: 'EXPENSE' },
+          { name: 'Gym', type: 'EXPENSE' }
         ]
 
         await Promise.all(

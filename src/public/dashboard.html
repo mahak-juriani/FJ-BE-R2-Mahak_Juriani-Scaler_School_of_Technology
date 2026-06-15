@@ -9,6 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
 <body>
 
@@ -314,6 +315,15 @@
       </div>
 
       <div id="report-output" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+          <h3 style="margin:0">Monthly Report</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn-secondary btn-sm" onclick="downloadReportPDF()">📄 PDF</button>
+            <button class="btn-secondary btn-sm" onclick="downloadReportHTML()">📃 HTML</button>
+            <button class="btn-secondary btn-sm" onclick="downloadReportCSV()">📊 CSV</button>
+          </div>
+        </div>
+
         <div class="report-summary">
           <div class="report-block">
             <div class="label">Total Income</div>

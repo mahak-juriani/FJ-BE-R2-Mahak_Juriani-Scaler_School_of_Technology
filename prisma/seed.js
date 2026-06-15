@@ -37,13 +37,26 @@ async function main() {
   const categories = [
     { name: 'Salary', type: 'INCOME' },
     { name: 'Freelance', type: 'INCOME' },
-    { name: 'Food', type: 'EXPENSE' },
+    { name: 'Dividend', type: 'INCOME' },
+    { name: 'Rental Income', type: 'INCOME' },
+    { name: 'Bonus', type: 'INCOME' },
+    { name: 'Refund', type: 'INCOME' },
+    { name: 'Interest', type: 'INCOME' },
+    { name: 'Food & Dining', type: 'EXPENSE' },
     { name: 'Transportation', type: 'EXPENSE' },
     { name: 'Utilities', type: 'EXPENSE' },
     { name: 'Entertainment', type: 'EXPENSE' },
     { name: 'Healthcare', type: 'EXPENSE' },
+    { name: 'Shopping', type: 'EXPENSE' },
+    { name: 'Rent', type: 'EXPENSE' },
     { name: 'Subscriptions', type: 'EXPENSE' },
-    { name: 'Rent', type: 'EXPENSE' }
+    { name: 'Insurance', type: 'EXPENSE' },
+    { name: 'Education', type: 'EXPENSE' },
+    { name: 'Clothing', type: 'EXPENSE' },
+    { name: 'Groceries', type: 'EXPENSE' },
+    { name: 'Phone Bill', type: 'EXPENSE' },
+    { name: 'Internet', type: 'EXPENSE' },
+    { name: 'Gym', type: 'EXPENSE' }
   ]
 
   const createdCategories = {}
@@ -70,7 +83,7 @@ async function main() {
       amount: 500,
       description: 'Lunch at restaurant',
       type: 'EXPENSE',
-      categoryId: createdCategories['Food'],
+      categoryId: createdCategories['Food & Dining'],
       date: new Date(now.getFullYear(), now.getMonth(), 5),
       currency: 'INR'
     },
@@ -78,7 +91,7 @@ async function main() {
       amount: 2000,
       description: 'Monthly groceries',
       type: 'EXPENSE',
-      categoryId: createdCategories['Food'],
+      categoryId: createdCategories['Food & Dining'],
       date: new Date(now.getFullYear(), now.getMonth(), 10),
       currency: 'INR'
     },
@@ -133,7 +146,7 @@ async function main() {
 
   // Create sample budgets
   const budgets = [
-    { categoryId: createdCategories['Food'], month: now.getMonth() + 1, year: now.getFullYear(), limit: 5000 },
+    { categoryId: createdCategories['Food & Dining'], month: now.getMonth() + 1, year: now.getFullYear(), limit: 5000 },
     { categoryId: createdCategories['Transportation'], month: now.getMonth() + 1, year: now.getFullYear(), limit: 2000 },
     { categoryId: createdCategories['Entertainment'], month: now.getMonth() + 1, year: now.getFullYear(), limit: 2000 }
   ]
@@ -169,7 +182,7 @@ async function main() {
       amount: 50,
       currency: 'INR',
       frequency: 'DAILY',
-      categoryId: createdCategories['Food'],
+      categoryId: createdCategories['Food & Dining'],
       nextDueDate: new Date()
     }
   ]

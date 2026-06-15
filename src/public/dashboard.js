@@ -15,6 +15,15 @@ const API = ''
 let token = localStorage.getItem('token')
 let allCategories = []
 let displayCurrency = 'INR'
+let lastAddedCategoryId = null
+
+const DEFAULT_EXPENSE_CATEGORIES = [
+  'Food & Dining', 'Transportation', 'Utilities', 'Entertainment',
+  'Shopping', 'Healthcare', 'Groceries', 'Rent', 'Insurance'
+]
+const DEFAULT_INCOME_CATEGORIES = [
+  'Salary', 'Freelance', 'Investments', 'Bonus', 'Gifts'
+]
 
 // ─── On load ────────────────────────────────────────────────
 window.addEventListener('DOMContentLoaded', () => {
@@ -263,22 +272,49 @@ function populateCategoryDropdowns(prefix = '') {
   const expenseCats = allCategories.filter(c => c.type === 'EXPENSE')
   const incomeCats = allCategories.filter(c => c.type === 'INCOME')
 
+  const buildCategoryOptions = (cats, defaultList) => {
+    const existingNames = new Set(cats.map(c => c.name))
+    const suggestedCats = defaultList.filter(name => !existingNames.has(name))
+
+    let html = cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('')
+
+    if (suggestedCats.length > 0) {
+      html += suggestedCats.map(name => `<option value="__suggest__${name}">${name} (+ create)</option>`).join('')
+    }
+
+    return html
+  }
+
   // Transaction category (changes with type)
   const txCat = document.getElementById(prefix ? `${prefix}-category` : 'tx-category')
   if (txCat) {
     const typeEl = document.getElementById(prefix ? `${prefix}-type` : 'tx-type')
     const type = typeEl?.value || 'EXPENSE'
     const cats = type === 'EXPENSE' ? expenseCats : incomeCats
-    const selectId = prefix ? `${prefix}-category` : 'tx-category'
+    const defaultList = type === 'EXPENSE' ? DEFAULT_EXPENSE_CATEGORIES : DEFAULT_INCOME_CATEGORIES
 
     txCat.innerHTML = '<option value="">— Select category —</option>' +
       '<option value="__add__" style="font-weight: bold; color: var(--primary)">+ Add New Category</option>' +
-      cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('')
+      buildCategoryOptions(cats, defaultList)
+
+    // Auto-select last added category if applicable
+    if (lastAddedCategoryId && type === (txCat.dataset.lastType || 'EXPENSE')) {
+      txCat.value = lastAddedCategoryId
+      txCat.dataset.lastType = type
+      lastAddedCategoryId = null
+    } else {
+      txCat.dataset.lastType = type
+    }
 
     // Add change listener for category selection
     txCat.onchange = function() {
       if (this.value === '__add__') {
         showAddCategoryModal(`${prefix || 'tx'}-category`)
+        this.value = ''
+      } else if (this.value.startsWith('__suggest__')) {
+        const categoryName = this.value.replace('__suggest__', '')
+        const type = document.getElementById(prefix ? `${prefix}-type` : 'tx-type')?.value || 'EXPENSE'
+        createSuggestedCategory(categoryName, type, prefix || 'tx')
         this.value = ''
       }
     }
@@ -289,11 +325,21 @@ function populateCategoryDropdowns(prefix = '') {
   if (budgetCat && !prefix) {
     budgetCat.innerHTML = '<option value="">— Select category —</option>' +
       '<option value="__add__" style="font-weight: bold; color: var(--primary)">+ Add New Category</option>' +
-      expenseCats.map(c => `<option value="${c.id}">${c.name}</option>`).join('')
+      buildCategoryOptions(expenseCats, DEFAULT_EXPENSE_CATEGORIES)
+
+    // Auto-select last added category
+    if (lastAddedCategoryId) {
+      budgetCat.value = lastAddedCategoryId
+      lastAddedCategoryId = null
+    }
 
     budgetCat.onchange = function() {
       if (this.value === '__add__') {
         showAddCategoryModal('budget-category')
+        this.value = ''
+      } else if (this.value.startsWith('__suggest__')) {
+        const categoryName = this.value.replace('__suggest__', '')
+        createSuggestedCategory(categoryName, 'EXPENSE', 'budget')
         this.value = ''
       }
     }
@@ -304,11 +350,21 @@ function populateCategoryDropdowns(prefix = '') {
   if (recCat && !prefix) {
     recCat.innerHTML = '<option value="">— Select category —</option>' +
       '<option value="__add__" style="font-weight: bold; color: var(--primary)">+ Add New Category</option>' +
-      expenseCats.map(c => `<option value="${c.id}">${c.name}</option>`).join('')
+      buildCategoryOptions(expenseCats, DEFAULT_EXPENSE_CATEGORIES)
+
+    // Auto-select last added category
+    if (lastAddedCategoryId) {
+      recCat.value = lastAddedCategoryId
+      lastAddedCategoryId = null
+    }
 
     recCat.onchange = function() {
       if (this.value === '__add__') {
         showAddCategoryModal('rec-category')
+        this.value = ''
+      } else if (this.value.startsWith('__suggest__')) {
+        const categoryName = this.value.replace('__suggest__', '')
+        createSuggestedCategory(categoryName, 'EXPENSE', 'rec')
         this.value = ''
       }
     }
@@ -363,20 +419,64 @@ function onModalTxTypeChange() {
 function populateModalCategoryDropdown() {
   const select = document.getElementById('modal-tx-cat')
   const expenseCats = allCategories.filter(c => c.type === 'EXPENSE')
-  select.innerHTML = '<option value="">— Select category —</option><option value="__add__">+ Add New Category</option>'
+  const existingNames = new Set(expenseCats.map(c => c.name))
+  const suggestedCats = DEFAULT_EXPENSE_CATEGORIES.filter(name => !existingNames.has(name))
+
+  select.innerHTML = '<option value="">— Select category —</option>'
+
   expenseCats.forEach(cat => {
     const opt = document.createElement('option')
     opt.value = cat.id
     opt.textContent = cat.name
     select.appendChild(opt)
   })
+
+  if (suggestedCats.length > 0) {
+    suggestedCats.forEach(name => {
+      const opt = document.createElement('option')
+      opt.value = `__suggest__${name}`
+      opt.textContent = `${name} (+ create)`
+      select.appendChild(opt)
+    })
+  }
+
+  const addOpt = document.createElement('option')
+  addOpt.value = '__add__'
+  addOpt.textContent = '+ Add New Category'
+  addOpt.style.fontWeight = 'bold'
+  addOpt.style.color = 'var(--primary)'
+  select.appendChild(addOpt)
 }
 
-function onModalCategoryChange() {
+async function onModalCategoryChange() {
   const val = document.getElementById('modal-tx-cat').value
   if (val === '__add__') {
     closeQuickTxModal()
     showAddCategoryModal('quick-tx')
+  } else if (val.startsWith('__suggest__')) {
+    const categoryName = val.replace('__suggest__', '')
+    try {
+      const res = await fetch(`${API}/api/categories`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ name: categoryName, type: 'EXPENSE' })
+      })
+
+      const data = await res.json()
+      if (!res.ok) {
+        toast(data.message || 'Failed to create category', 'error')
+        return
+      }
+
+      lastAddedCategoryId = data.id
+      await loadCategories()
+      toast(`Category "${categoryName}" created!`, 'success')
+
+      // Auto-select in modal
+      document.getElementById('modal-tx-cat').value = data.id
+    } catch (e) {
+      toast('Error creating category', 'error')
+    }
   }
 }
 
@@ -422,6 +522,38 @@ async function submitQuickTransaction() {
   }
 }
 
+// ─── Create Suggested Category ────────────────────────────────
+async function createSuggestedCategory(name, type, dropdownPrefix = '') {
+  try {
+    const res = await fetch(`${API}/api/categories`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ name, type })
+    })
+
+    const data = await res.json()
+    if (!res.ok) {
+      toast(data.message || 'Failed to create category', 'error')
+      return
+    }
+
+    lastAddedCategoryId = data.id
+    await loadCategories()
+    toast(`Category "${name}" created!`, 'success')
+
+    // Auto-select the newly created category in the appropriate dropdown
+    setTimeout(() => {
+      const dropdownId = dropdownPrefix ? `${dropdownPrefix}-category` : 'tx-category'
+      const dropdown = document.getElementById(dropdownId)
+      if (dropdown && dropdown.querySelector(`option[value="${data.id}"]`)) {
+        dropdown.value = data.id
+      }
+    }, 300)
+  } catch (e) {
+    toast('Error creating category', 'error')
+  }
+}
+
 // ─── Add Category Modal ────────────────────────────────────────
 function showAddCategoryModal(source = null) {
   const modal = document.getElementById('modal-add-cat')
@@ -456,6 +588,9 @@ async function submitQuickCategory() {
       return
     }
 
+    lastAddedCategoryId = data.id
+    document.getElementById('modal-cat-name').value = ''
+    document.getElementById('modal-cat-type').value = 'EXPENSE'
     closeAddCategoryModal()
     await loadCategories()
     toast(`Category "${name}" created!`, 'success')
@@ -483,6 +618,7 @@ async function addCategory() {
     })
     const data = await res.json()
     if (!res.ok) { toast(data.message || 'Failed to add category', 'error'); return }
+    lastAddedCategoryId = data.id
     document.getElementById('cat-name').value = ''
     await loadCategories()
     toast(`Category "${name}" added!`, 'success')
@@ -760,9 +896,213 @@ async function generateReport() {
 
     document.getElementById('report-output').style.display = 'block'
     toast(`Report for ${new Date(year, month - 1).toLocaleString('default', { month: 'long' })} ${year} generated!`, 'success')
+
+    // Store report data for downloads
+    window.currentReportData = {
+      month: new Date(year, month - 1).toLocaleString('default', { month: 'long' }),
+      year,
+      currency,
+      data
+    }
   } catch (e) {
     toast('Error generating report', 'error')
   }
+}
+
+function downloadReportPDF() {
+  if (!window.currentReportData) { toast('Generate report first', 'error'); return }
+
+  const { month, year, currency, data } = window.currentReportData
+  const sym = currencySymbol(currency)
+
+  const htmlContent = `
+    <div style="font-family: Arial, sans-serif; padding: 20px; color: #333;">
+      <h1 style="color: #6c63ff; border-bottom: 2px solid #6c63ff; padding-bottom: 10px;">
+        Finance Report - ${month} ${year}
+      </h1>
+
+      <div style="display: flex; gap: 20px; margin: 20px 0;">
+        <div style="background: #f5f5f5; padding: 15px; border-radius: 8px; flex: 1;">
+          <div style="font-weight: bold; color: #666; font-size: 12px;">Total Income</div>
+          <div style="font-size: 24px; font-weight: bold; margin-top: 5px; color: #2ecc71;">
+            ${sym}${data.totalIncome.toFixed(2)}
+          </div>
+        </div>
+        <div style="background: #f5f5f5; padding: 15px; border-radius: 8px; flex: 1;">
+          <div style="font-weight: bold; color: #666; font-size: 12px;">Total Expense</div>
+          <div style="font-size: 24px; font-weight: bold; margin-top: 5px; color: #e74c3c;">
+            ${sym}${data.totalExpense.toFixed(2)}
+          </div>
+        </div>
+        <div style="background: #f5f5f5; padding: 15px; border-radius: 8px; flex: 1;">
+          <div style="font-weight: bold; color: #666; font-size: 12px;">Net Savings</div>
+          <div style="font-size: 24px; font-weight: bold; margin-top: 5px; color: #6c63ff;">
+            ${sym}${data.savings.toFixed(2)}
+          </div>
+        </div>
+      </div>
+
+      <div style="font-size: 16px; font-weight: bold; color: #6c63ff; margin-top: 20px; margin-bottom: 10px;">
+        Income by Category
+      </div>
+      <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+        <tr style="background: #6c63ff; color: white;">
+          <th style="padding: 10px; text-align: left;">Category</th>
+          <th style="padding: 10px; text-align: left;">Amount</th>
+        </tr>
+        ${data.incomeByCategory.map((c, i) => `
+          <tr style="background: ${i % 2 === 0 ? '#fff' : '#f9f9f9'};">
+            <td style="padding: 10px; border-bottom: 1px solid #ddd;">${c.category}</td>
+            <td style="padding: 10px; border-bottom: 1px solid #ddd;">${sym}${c.amount.toFixed(2)}</td>
+          </tr>
+        `).join('')}
+      </table>
+
+      <div style="font-size: 16px; font-weight: bold; color: #6c63ff; margin-top: 20px; margin-bottom: 10px;">
+        Expense by Category
+      </div>
+      <table style="width: 100%; border-collapse: collapse;">
+        <tr style="background: #6c63ff; color: white;">
+          <th style="padding: 10px; text-align: left;">Category</th>
+          <th style="padding: 10px; text-align: left;">Amount</th>
+        </tr>
+        ${data.expenseByCategory.map((c, i) => `
+          <tr style="background: ${i % 2 === 0 ? '#fff' : '#f9f9f9'};">
+            <td style="padding: 10px; border-bottom: 1px solid #ddd;">${c.category}</td>
+            <td style="padding: 10px; border-bottom: 1px solid #ddd;">${sym}${c.amount.toFixed(2)}</td>
+          </tr>
+        `).join('')}
+      </table>
+
+      <p style="margin-top: 30px; color: #999; font-size: 12px;">
+        Generated on ${new Date().toLocaleString()}
+      </p>
+    </div>
+  `
+
+  const element = document.createElement('div')
+  element.innerHTML = htmlContent
+
+  const opt = {
+    margin: 10,
+    filename: `Finance-Report-${month}-${year}.pdf`,
+    image: { type: 'jpeg', quality: 0.98 },
+    html2canvas: { scale: 2 },
+    jsPDF: { orientation: 'portrait', unit: 'mm', format: 'a4' }
+  }
+
+  html2pdf().set(opt).from(element).save()
+  toast('Report downloaded as PDF', 'success')
+}
+
+function downloadReportHTML() {
+  if (!window.currentReportData) { toast('Generate report first', 'error'); return }
+
+  const { month, year, currency, data } = window.currentReportData
+  const sym = currencySymbol(currency)
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="UTF-8">
+      <title>Finance Report - ${month} ${year}</title>
+      <style>
+        body { font-family: Arial, sans-serif; margin: 20px; color: #333; }
+        h1 { color: #6c63ff; border-bottom: 2px solid #6c63ff; padding-bottom: 10px; }
+        .summary { display: flex; gap: 20px; margin: 20px 0; }
+        .block { background: #f5f5f5; padding: 15px; border-radius: 8px; flex: 1; }
+        .block-title { font-weight: bold; color: #666; font-size: 12px; }
+        .block-value { font-size: 24px; font-weight: bold; margin-top: 5px; }
+        .income { color: #2ecc71; }
+        .expense { color: #e74c3c; }
+        .savings { color: #6c63ff; }
+        table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+        th { background: #6c63ff; color: white; padding: 10px; text-align: left; }
+        td { padding: 10px; border-bottom: 1px solid #ddd; }
+        tr:hover { background: #f9f9f9; }
+        .section-title { font-size: 16px; font-weight: bold; color: #6c63ff; margin-top: 20px; margin-bottom: 10px; }
+      </style>
+    </head>
+    <body>
+      <h1>Finance Report - ${month} ${year}</h1>
+
+      <div class="summary">
+        <div class="block">
+          <div class="block-title">Total Income</div>
+          <div class="block-value income">${sym}${data.totalIncome.toFixed(2)}</div>
+        </div>
+        <div class="block">
+          <div class="block-title">Total Expense</div>
+          <div class="block-value expense">${sym}${data.totalExpense.toFixed(2)}</div>
+        </div>
+        <div class="block">
+          <div class="block-title">Net Savings</div>
+          <div class="block-value savings">${sym}${data.savings.toFixed(2)}</div>
+        </div>
+      </div>
+
+      <div class="section-title">Income by Category</div>
+      <table>
+        <tr><th>Category</th><th>Amount</th></tr>
+        ${data.incomeByCategory.map(c => `<tr><td>${c.category}</td><td>${sym}${c.amount.toFixed(2)}</td></tr>`).join('')}
+      </table>
+
+      <div class="section-title">Expense by Category</div>
+      <table>
+        <tr><th>Category</th><th>Amount</th></tr>
+        ${data.expenseByCategory.map(c => `<tr><td>${c.category}</td><td>${sym}${c.amount.toFixed(2)}</td></tr>`).join('')}
+      </table>
+
+      <p style="margin-top:30px;color:#999;font-size:12px">Generated on ${new Date().toLocaleString()}</p>
+    </body>
+    </html>
+  `
+
+  const blob = new Blob([html], { type: 'text/html' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `Finance-Report-${month}-${year}.html`
+  a.click()
+  URL.revokeObjectURL(url)
+  toast('Report downloaded as HTML', 'success')
+}
+
+function downloadReportCSV() {
+  if (!window.currentReportData) { toast('Generate report first', 'error'); return }
+
+  const { month, year, currency, data } = window.currentReportData
+
+  let csv = `Finance Report - ${month} ${year}\n`
+  csv += `Currency: ${currency}\n\n`
+  csv += `Summary\n`
+  csv += `Total Income,${data.totalIncome}\n`
+  csv += `Total Expense,${data.totalExpense}\n`
+  csv += `Net Savings,${data.savings}\n\n`
+
+  csv += `Income by Category\n`
+  csv += `Category,Amount\n`
+  data.incomeByCategory.forEach(c => {
+    csv += `"${c.category}",${c.amount}\n`
+  })
+
+  csv += `\nExpense by Category\n`
+  csv += `Category,Amount\n`
+  data.expenseByCategory.forEach(c => {
+    csv += `"${c.category}",${c.amount}\n`
+  })
+
+  csv += `\nGenerated on,${new Date().toLocaleString()}\n`
+
+  const blob = new Blob([csv], { type: 'text/csv' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `Finance-Report-${month}-${year}.csv`
+  a.click()
+  URL.revokeObjectURL(url)
+  toast('Report downloaded as CSV', 'success')
 }
 
 // ─── Recurring Expenses ─────────────────────────────────────────
