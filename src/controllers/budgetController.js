@@ -11,7 +11,12 @@ exports.createOverall = async (req, res) => {
 
     // Upsert: update if overall budget already exists for this month/year
     const existing = await prisma.budget.findFirst({
-      where: { userId: req.user.id, month: Number(month), year: Number(year), categoryId: null }
+      where: {
+        userId: req.user.id,
+        month: Number(month),
+        year: Number(year),
+        categoryId: null
+      }
     })
 
     let budget
@@ -150,7 +155,12 @@ exports.getOverall = async (req, res) => {
     const year = Number(req.query.year) || new Date().getFullYear()
 
     const overall = await prisma.budget.findFirst({
-      where: { userId: req.user.id, month, year, categoryId: null }
+      where: {
+        userId: req.user.id,
+        month,
+        year,
+        categoryId: null
+      }
     })
 
     if (!overall) {
