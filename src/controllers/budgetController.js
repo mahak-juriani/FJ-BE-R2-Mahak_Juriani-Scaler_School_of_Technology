@@ -15,7 +15,9 @@ exports.createOverall = async (req, res) => {
         userId: req.user.id,
         month: Number(month),
         year: Number(year),
-        categoryId: null
+        categoryId: {
+          equals: null
+        }
       }
     })
 
@@ -159,7 +161,9 @@ exports.getOverall = async (req, res) => {
         userId: req.user.id,
         month,
         year,
-        categoryId: null
+        categoryId: {
+          equals: null
+        }
       }
     })
 
