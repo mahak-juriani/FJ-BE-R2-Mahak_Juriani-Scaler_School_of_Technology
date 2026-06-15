@@ -889,8 +889,9 @@ function closeDeleteConfirmModal() {
 
 async function confirmDelete() {
   if (!pendingDeleteAction) return
+  const action = pendingDeleteAction
   closeDeleteConfirmModal()
-  await pendingDeleteAction()
+  await action()
 }
 
 async function deleteCategory(id) {
