@@ -18,6 +18,9 @@ let displayCurrency = 'INR'
 let lastAddedCategoryId = null
 let currentPage = 1
 let currentPagination = null
+let pendingDeleteAction = null
+let pendingDeleteMessage = ''
+let allTransactions = []
 
 const DEFAULT_EXPENSE_CATEGORIES = [
   'Food & Dining', 'Transportation', 'Utilities', 'Entertainment',
@@ -131,8 +134,61 @@ async function loadProfile() {
     if (!res.ok) { window.location.href = '/'; return }
     const data = await res.json()
     document.getElementById('welcome-msg').textContent = `👋 Welcome, ${data.name}`
+    document.getElementById('user-email').textContent = data.email || '—'
   } catch (e) {
     console.error('Profile load failed', e)
+  }
+}
+
+function showEditEmailModal() {
+  const emailEl = document.getElementById('user-email')
+  document.getElementById('new-email').value = emailEl.textContent
+  document.getElementById('modal-edit-email').style.display = 'flex'
+  document.getElementById('new-email').focus()
+}
+
+function closeEditEmailModal() {
+  document.getElementById('modal-edit-email').style.display = 'none'
+}
+
+async function updateEmail() {
+  const email = document.getElementById('new-email').value.trim()
+  const currentEmail = document.getElementById('user-email').textContent
+
+  if (!email) {
+    toast('Email is required', 'error')
+    return
+  }
+
+  if (email === currentEmail) {
+    closeEditEmailModal()
+    toast('No changes made', 'info')
+    return
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    toast('Please enter a valid email', 'error')
+    return
+  }
+
+  try {
+    const res = await fetch(`${API}/api/profile`, {
+      method: 'PATCH',
+      headers: authHeaders(),
+      body: JSON.stringify({ email })
+    })
+
+    const data = await res.json()
+    if (!res.ok) {
+      toast(data.message || 'Failed to update email', 'error')
+      return
+    }
+
+    document.getElementById('user-email').textContent = email
+    closeEditEmailModal()
+    toast('Email updated! Budget and savings alerts will go here.', 'success')
+  } catch (e) {
+    toast('Error updating email', 'error')
   }
 }
 
@@ -166,7 +222,10 @@ function updateOverviewChart(monthlyTrend) {
   const ctx = document.getElementById('chart-overview')?.getContext('2d')
   if (!ctx) return
 
-  const months = monthlyTrend.map(d => d.month.slice(5))
+  const months = monthlyTrend.map(d => {
+    const [year, month] = d.month.split('-')
+    return new Date(year, parseInt(month) - 1).toLocaleString('default', { month: 'short' })
+  })
   const income = monthlyTrend.map(d => d.income)
   const expense = monthlyTrend.map(d => d.expense)
 
@@ -376,24 +435,105 @@ function populateCategoryDropdowns(prefix = '') {
 
 function onTxTypeChange() {
   populateCategoryDropdowns()
-  const catGroup = document.getElementById('tx-category-group')
-  if (catGroup) {
-    catGroup.style.display = document.getElementById('tx-type').value === 'EXPENSE' ? 'block' : 'none'
+}
+
+function onDescriptionChange() {
+  const description = document.getElementById('tx-description').value.toLowerCase()
+  const categorySelect = document.getElementById('tx-category')
+
+  if (!description || !categorySelect) return
+
+  // Get all options
+  const options = categorySelect.querySelectorAll('option')
+  let matched = false
+
+  // Check each category option's keywords
+  for (const option of options) {
+    const categoryName = option.textContent.toLowerCase()
+
+    // Simple keyword matching - check if any word in description matches category name
+    if (categoryName.includes(description) || description.includes(categoryName.split(' ')[0])) {
+      categorySelect.value = option.value
+      matched = true
+      break
+    }
+  }
+
+  // If not matched by category name, check description against known keywords
+  if (!matched) {
+    const keywordMap = {
+      'swiggy': 'Food & Dining',
+      'zomato': 'Food & Dining',
+      'ubereats': 'Food & Dining',
+      'cafe': 'Food & Dining',
+      'restaurant': 'Food & Dining',
+      'pizza': 'Food & Dining',
+      'burger': 'Food & Dining',
+      'food': 'Food & Dining',
+      'uber': 'Transportation',
+      'ola': 'Transportation',
+      'taxi': 'Transportation',
+      'bus': 'Transportation',
+      'train': 'Transportation',
+      'flight': 'Transportation',
+      'netflix': 'Entertainment',
+      'spotify': 'Entertainment',
+      'movie': 'Entertainment',
+      'cinema': 'Entertainment',
+      'game': 'Entertainment',
+      'amazon': 'Shopping',
+      'flipkart': 'Shopping',
+      'mall': 'Shopping',
+      'shop': 'Shopping',
+      'electricity': 'Utilities',
+      'water': 'Utilities',
+      'gas': 'Utilities',
+      'bill': 'Utilities',
+      'internet': 'Utilities',
+      'phone': 'Utilities',
+      'hospital': 'Healthcare',
+      'doctor': 'Healthcare',
+      'medicine': 'Healthcare',
+      'pharmacy': 'Healthcare',
+      'dental': 'Healthcare',
+      'rent': 'Rent',
+      'salary': 'Salary',
+      'freelance': 'Freelance',
+      'bonus': 'Bonus'
+    }
+
+    // Check if any keyword matches
+    for (const [keyword, categoryName] of Object.entries(keywordMap)) {
+      if (description.includes(keyword)) {
+        // Find the option with this category name
+        for (const option of options) {
+          if (option.textContent.includes(categoryName)) {
+            categorySelect.value = option.value
+            break
+          }
+        }
+        break
+      }
+    }
   }
 }
 
-function quickAddIncome() {
-  document.getElementById('tx-type').value = 'INCOME'
-  onTxTypeChange()
+function goToAddIncome() {
   showSection('transactions')
-  document.getElementById('tx-amount').focus()
+  setTimeout(() => {
+    document.getElementById('tx-type').value = 'INCOME'
+    onTxTypeChange()
+    document.getElementById('tx-amount').focus()
+  }, 100)
 }
 
-function quickAddExpense() {
-  document.getElementById('tx-type').value = 'EXPENSE'
-  onTxTypeChange()
+function goToAddExpense() {
   showSection('transactions')
-  document.getElementById('tx-amount').focus()
+  setTimeout(() => {
+    document.getElementById('tx-type').value = 'EXPENSE'
+    onTxTypeChange()
+    document.getElementById('tx-amount').focus()
+  }, 100)
 }
 
 // ─── Quick Transaction Modal ──────────────────────────────────
@@ -451,26 +591,30 @@ function populateMonthFilter() {
 
 function closeQuickTxModal() {
   document.getElementById('modal-quick-tx').style.display = 'none'
+  // Clear form
+  document.getElementById('modal-tx-amount').value = ''
+  document.getElementById('modal-tx-desc').value = ''
+  document.getElementById('modal-tx-cat').value = ''
+  const receiptInput = document.getElementById('modal-tx-receipt')
+  if (receiptInput) receiptInput.value = ''
 }
 
 function onModalTxTypeChange() {
-  const catGroup = document.getElementById('modal-tx-cat-group')
   const type = document.getElementById('modal-tx-type').value
-  catGroup.style.display = type === 'EXPENSE' ? 'block' : 'none'
-  if (type === 'EXPENSE') {
-    populateModalCategoryDropdown()
-  }
+  populateModalCategoryDropdown()
 }
 
 function populateModalCategoryDropdown() {
   const select = document.getElementById('modal-tx-cat')
-  const expenseCats = allCategories.filter(c => c.type === 'EXPENSE')
-  const existingNames = new Set(expenseCats.map(c => c.name))
-  const suggestedCats = DEFAULT_EXPENSE_CATEGORIES.filter(name => !existingNames.has(name))
+  const type = document.getElementById('modal-tx-type').value
+  const cats = allCategories.filter(c => c.type === type)
+  const defaultList = type === 'EXPENSE' ? DEFAULT_EXPENSE_CATEGORIES : DEFAULT_INCOME_CATEGORIES
+  const existingNames = new Set(cats.map(c => c.name))
+  const suggestedCats = defaultList.filter(name => !existingNames.has(name))
 
   select.innerHTML = '<option value="">— Select category —</option>'
 
-  expenseCats.forEach(cat => {
+  cats.forEach(cat => {
     const opt = document.createElement('option')
     opt.value = cat.id
     opt.textContent = cat.name
@@ -533,6 +677,8 @@ async function submitQuickTransaction() {
   const currency = document.getElementById('modal-tx-curr').value
   const categoryId = type === 'EXPENSE' ? document.getElementById('modal-tx-cat').value : null
   const date = document.getElementById('modal-tx-date').value
+  const receiptInput = document.getElementById('modal-tx-receipt')
+  const receipt = receiptInput?.files[0]
 
   if (!amount || !date) {
     toast('Amount and date are required', 'error')
@@ -540,18 +686,39 @@ async function submitQuickTransaction() {
   }
 
   try {
-    const res = await fetch(`${API}/api/transactions`, {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify({
-        amount: Number(amount),
-        description,
-        type,
-        currency,
-        categoryId: categoryId || null,
-        date
+    let res
+
+    if (receipt) {
+      // With receipt
+      const formData = new FormData()
+      formData.append('amount', amount)
+      formData.append('description', description)
+      formData.append('type', type)
+      formData.append('currency', currency)
+      formData.append('categoryId', categoryId || '')
+      formData.append('date', date)
+      formData.append('receipt', receipt)
+
+      res = await fetch(`${API}/api/transactions/with-receipt`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData
       })
-    })
+    } else {
+      // Without receipt
+      res = await fetch(`${API}/api/transactions`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          amount: Number(amount),
+          description,
+          type,
+          currency,
+          categoryId: categoryId || null,
+          date
+        })
+      })
+    }
 
     const data = await res.json()
     if (!res.ok) {
@@ -560,9 +727,11 @@ async function submitQuickTransaction() {
     }
 
     closeQuickTxModal()
-    await loadTransactions()
+    showSection('transactions')
+    currentPage = 1
+    await loadTransactions(1)
     await loadSummary()
-    toast('Transaction created!', 'success')
+    toast('Transaction created! ✓', 'success')
   } catch (e) {
     toast('Error creating transaction', 'error')
   }
@@ -673,18 +842,41 @@ async function addCategory() {
   }
 }
 
+function showDeleteConfirmModal(action, message = 'Are you sure you want to delete this?') {
+  pendingDeleteAction = action
+  pendingDeleteMessage = message
+  document.getElementById('delete-confirm-message').textContent = message
+  document.getElementById('modal-confirm-delete').style.display = 'flex'
+}
+
+function closeDeleteConfirmModal() {
+  document.getElementById('modal-confirm-delete').style.display = 'none'
+  pendingDeleteAction = null
+  pendingDeleteMessage = ''
+}
+
+async function confirmDelete() {
+  if (!pendingDeleteAction) return
+  closeDeleteConfirmModal()
+  await pendingDeleteAction()
+}
+
 async function deleteCategory(id) {
-  if (!confirm('Delete this category? Existing transactions will become uncategorized.')) return
-  try {
-    const res = await fetch(`${API}/api/categories/${id}`, {
-      method: 'DELETE', headers: authHeaders()
-    })
-    if (!res.ok) { toast('Failed to delete category', 'error'); return }
-    await loadCategories()
-    toast('Category deleted', 'success')
-  } catch (e) {
-    toast('Error deleting category', 'error')
-  }
+  showDeleteConfirmModal(
+    async () => {
+      try {
+        const res = await fetch(`${API}/api/categories/${id}`, {
+          method: 'DELETE', headers: authHeaders()
+        })
+        if (!res.ok) { toast('Failed to delete category', 'error'); return }
+        await loadCategories()
+        toast('Category deleted ✓', 'success')
+      } catch (e) {
+        toast('Error deleting category', 'error')
+      }
+    },
+    'Delete this category? Existing transactions will become uncategorized.'
+  )
 }
 
 // ─── CSV Import ──────────────────────────────────────────────
@@ -781,6 +973,7 @@ async function loadTransactions(page = 1) {
 
     currentPage = page
     currentPagination = result.pagination
+    allTransactions = result.data
 
     renderTransactionTable(result.data, 'tx-body', true)
     renderTransactionTable(result.data.slice(0, 5), 'overview-tx-body', false)
@@ -837,12 +1030,14 @@ function renderTransactionTable(data, tbodyId, showActions) {
       : `<span class="text-muted">—</span>`
     const actions = showActions ? `
       <td>
-        <button class="btn-secondary btn-sm" onclick="editTransaction('${t.id}')">Edit</button>
+        <button class="btn-secondary btn-sm" onclick="showEditTxModal('${t.id}')">Edit</button>
         <button class="btn-danger btn-sm" style="margin-left:4px" onclick="deleteTransaction('${t.id}')">Delete</button>
       </td>` : ''
 
+    const doubleClickHandler = !showActions ? `ondblclick="showEditTxModal('${t.id}')" style="cursor:pointer;"` : ''
+
     return `
-      <tr>
+      <tr ${doubleClickHandler}>
         <td>${dateStr}</td>
         <td>${t.description || '<span class="text-muted">—</span>'}</td>
         <td>${t.category?.name || '<span class="text-muted">—</span>'}</td>
@@ -903,13 +1098,17 @@ async function addTransaction() {
     // Reset form
     document.getElementById('tx-amount').value = ''
     document.getElementById('tx-description').value = ''
+    document.getElementById('tx-type').value = 'EXPENSE'
+    document.getElementById('tx-currency').value = 'INR'
     document.getElementById('tx-date').value = new Date().toISOString().split('T')[0]
     document.getElementById('tx-category').value = ''
     if (fileInput) fileInput.value = ''
+    onTxTypeChange()
+    document.getElementById('tx-amount').focus()
 
-    await loadTransactions()
+    await loadTransactions(1)
     await loadSummary()
-    toast('Transaction added!', 'success')
+    toast('Transaction added! ✓', 'success')
   } catch (e) {
     toast('Error adding transaction', 'error')
   } finally {
@@ -917,43 +1116,112 @@ async function addTransaction() {
   }
 }
 
-async function deleteTransaction(id) {
-  if (!confirm('Delete this transaction?')) return
-  try {
-    const res = await fetch(`${API}/api/transactions/${id}`, {
-      method: 'DELETE', headers: authHeaders()
-    })
-    if (!res.ok) { toast('Failed to delete', 'error'); return }
-    await loadTransactions()
-    await loadSummary()
-    toast('Transaction deleted', 'success')
-  } catch (e) {
-    toast('Error deleting transaction', 'error')
+function deleteTransaction(id) {
+  showDeleteConfirmModal(
+    async () => {
+      try {
+        const res = await fetch(`${API}/api/transactions/${id}`, {
+          method: 'DELETE', headers: authHeaders()
+        })
+        if (!res.ok) { toast('Failed to delete', 'error'); return }
+        await loadTransactions(1)
+        await loadSummary()
+        toast('Transaction deleted ✓', 'success')
+      } catch (e) {
+        toast('Error deleting transaction', 'error')
+      }
+    },
+    'Delete this transaction? This action cannot be undone.'
+  )
+}
+
+function showEditTxModal(id) {
+  const modal = document.getElementById('modal-edit-tx')
+  modal.dataset.txId = id
+
+  // Find transaction from stored data
+  const tx = allTransactions.find(t => t.id === id)
+
+  if (tx) {
+    // Populate modal with transaction data
+    document.getElementById('edit-tx-amount').value = Number(tx.amount)
+    document.getElementById('edit-tx-description').value = tx.description || ''
+    const dateISO = new Date(tx.date).toISOString().split('T')[0]
+    document.getElementById('edit-tx-date').value = dateISO
+
+    modal.style.display = 'flex'
+    document.getElementById('edit-tx-amount').focus()
+  } else {
+    toast('Transaction not found', 'error')
   }
 }
 
-async function editTransaction(id) {
-  const amount = prompt('New amount (leave blank to keep):')
-  const description = prompt('New description (leave blank to keep):')
-  if (amount === null && description === null) return
+function closeEditTxModal() {
+  document.getElementById('modal-edit-tx').style.display = 'none'
+}
 
-  const body = {}
-  if (amount !== null && amount !== '') body.amount = Number(amount)
-  if (description !== null && description !== '') body.description = description
+async function saveTransactionEdit() {
+  const id = document.getElementById('modal-edit-tx').dataset.txId
+  const amount = document.getElementById('edit-tx-amount').value
+  const description = document.getElementById('edit-tx-description').value.trim()
+  const date = document.getElementById('edit-tx-date').value
+
+  if (!amount || !date) {
+    toast('Amount and date are required', 'error')
+    return
+  }
 
   try {
     const res = await fetch(`${API}/api/transactions/${id}`, {
       method: 'PATCH',
       headers: authHeaders(),
-      body: JSON.stringify(body)
+      body: JSON.stringify({
+        amount: Number(amount),
+        description: description || null,
+        date
+      })
     })
-    if (!res.ok) { const d = await res.json(); toast(d.message || 'Failed to update', 'error'); return }
+
+    const data = await res.json()
+    if (!res.ok) {
+      toast(data.message || 'Failed to update', 'error')
+      return
+    }
+
+    closeEditTxModal()
     await loadTransactions()
     await loadSummary()
-    toast('Transaction updated', 'success')
+    toast('Transaction updated ✓', 'success')
   } catch (e) {
     toast('Error updating transaction', 'error')
   }
+}
+
+function deleteTxFromModal() {
+  const id = document.getElementById('modal-edit-tx').dataset.txId
+  closeEditTxModal()
+  showDeleteConfirmModal(
+    async () => {
+      try {
+        const res = await fetch(`${API}/api/transactions/${id}`, {
+          method: 'DELETE',
+          headers: authHeaders()
+        })
+
+        if (!res.ok) {
+          toast('Failed to delete', 'error')
+          return
+        }
+
+        await loadTransactions(1)
+        await loadSummary()
+        toast('Transaction deleted ✓', 'success')
+      } catch (e) {
+        toast('Error deleting transaction', 'error')
+      }
+    },
+    'Delete this transaction? This action cannot be undone.'
+  )
 }
 
 // ─── Budgets ──────────────────────────────────────────────────
@@ -1056,6 +1324,41 @@ async function generateReport() {
     renderCats(data.incomeByCategory, 'rep-income-cats')
     renderCats(data.expenseByCategory, 'rep-expense-cats')
 
+    // Show last month comparison if available
+    const comparisonEl = document.getElementById('rep-comparison')
+    if (data.lastMonth) {
+      const lastMonthName = new Date(year, month - 2).toLocaleString('default', { month: 'long' })
+      const incomeChangeColor = data.lastMonth.incomeChange >= 0 ? '#27ae60' : '#e74c3c'
+      const expenseChangeColor = data.lastMonth.expenseChange >= 0 ? '#e74c3c' : '#27ae60'
+
+      comparisonEl.innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:16px">
+          <div style="background:#f5f5f5;padding:12px;border-radius:8px">
+            <div style="font-size:12px;color:#666;margin-bottom:8px">Income vs ${lastMonthName}</div>
+            <div style="font-size:14px;color:${incomeChangeColor};font-weight:600">
+              ${data.lastMonth.incomeChange >= 0 ? '↑' : '↓'} ${Math.abs(data.lastMonth.incomeChange).toFixed(1)}%
+            </div>
+            <div style="font-size:11px;color:#999;margin-top:4px">${sym}${Math.abs(data.totalIncome - data.lastMonth.income).toFixed(2)}</div>
+          </div>
+          <div style="background:#f5f5f5;padding:12px;border-radius:8px">
+            <div style="font-size:12px;color:#666;margin-bottom:8px">Expense vs ${lastMonthName}</div>
+            <div style="font-size:14px;color:${expenseChangeColor};font-weight:600">
+              ${data.lastMonth.expenseChange >= 0 ? '↑' : '↓'} ${Math.abs(data.lastMonth.expenseChange).toFixed(1)}%
+            </div>
+            <div style="font-size:11px;color:#999;margin-top:4px">${sym}${Math.abs(data.totalExpense - data.lastMonth.expense).toFixed(2)}</div>
+          </div>
+          <div style="background:#f5f5f5;padding:12px;border-radius:8px">
+            <div style="font-size:12px;color:#666;margin-bottom:8px">Last Month Savings</div>
+            <div style="font-size:14px;color:#3498db;font-weight:600">${sym}${data.lastMonth.savings.toFixed(2)}</div>
+            <div style="font-size:11px;color:#999;margin-top:4px">This month: ${sym}${data.savings.toFixed(2)}</div>
+          </div>
+        </div>
+      `
+      comparisonEl.style.display = 'block'
+    } else {
+      comparisonEl.style.display = 'none'
+    }
+
     document.getElementById('report-output').style.display = 'block'
     toast(`Report for ${new Date(year, month - 1).toLocaleString('default', { month: 'long' })} ${year} generated!`, 'success')
 
@@ -1078,66 +1381,90 @@ function downloadReportPDF() {
   const sym = currencySymbol(currency)
 
   const htmlContent = `
-    <div style="font-family: Arial, sans-serif; padding: 20px; color: #333;">
-      <h1 style="color: #6c63ff; border-bottom: 2px solid #6c63ff; padding-bottom: 10px;">
-        Finance Report - ${month} ${year}
+    <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 30px; color: #000; background: #fff;">
+      <h1 style="color: #2c3e50; border-bottom: 3px solid #3498db; padding-bottom: 15px; margin-bottom: 25px; font-size: 28px;">
+        Finance Report — ${month} ${year}
       </h1>
 
-      <div style="display: flex; gap: 20px; margin: 20px 0;">
-        <div style="background: #f5f5f5; padding: 15px; border-radius: 8px; flex: 1;">
-          <div style="font-weight: bold; color: #666; font-size: 12px;">Total Income</div>
-          <div style="font-size: 24px; font-weight: bold; margin-top: 5px; color: #2ecc71;">
+      <div style="display: flex; gap: 20px; margin: 30px 0;">
+        <div style="background: #ecf0f1; padding: 20px; border-radius: 8px; flex: 1; border-left: 4px solid #27ae60;">
+          <div style="font-weight: 600; color: #2c3e50; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px;">Total Income</div>
+          <div style="font-size: 26px; font-weight: 700; margin-top: 10px; color: #27ae60;">
             ${sym}${data.totalIncome.toFixed(2)}
           </div>
         </div>
-        <div style="background: #f5f5f5; padding: 15px; border-radius: 8px; flex: 1;">
-          <div style="font-weight: bold; color: #666; font-size: 12px;">Total Expense</div>
-          <div style="font-size: 24px; font-weight: bold; margin-top: 5px; color: #e74c3c;">
+        <div style="background: #ecf0f1; padding: 20px; border-radius: 8px; flex: 1; border-left: 4px solid #e74c3c;">
+          <div style="font-weight: 600; color: #2c3e50; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px;">Total Expense</div>
+          <div style="font-size: 26px; font-weight: 700; margin-top: 10px; color: #e74c3c;">
             ${sym}${data.totalExpense.toFixed(2)}
           </div>
         </div>
-        <div style="background: #f5f5f5; padding: 15px; border-radius: 8px; flex: 1;">
-          <div style="font-weight: bold; color: #666; font-size: 12px;">Net Savings</div>
-          <div style="font-size: 24px; font-weight: bold; margin-top: 5px; color: #6c63ff;">
+        <div style="background: #ecf0f1; padding: 20px; border-radius: 8px; flex: 1; border-left: 4px solid #3498db;">
+          <div style="font-weight: 600; color: #2c3e50; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px;">Net Savings</div>
+          <div style="font-size: 26px; font-weight: 700; margin-top: 10px; color: #3498db;">
             ${sym}${data.savings.toFixed(2)}
           </div>
         </div>
       </div>
 
-      <div style="font-size: 16px; font-weight: bold; color: #6c63ff; margin-top: 20px; margin-bottom: 10px;">
-        Income by Category
+      ${data.lastMonth ? `
+      <div style="background: #e8f4f8; border-left: 4px solid #3498db; padding: 15px; margin: 20px 0; border-radius: 4px;">
+        <h3 style="margin: 0 0 12px 0; color: #2c3e50; font-size: 16px;">📊 Comparison with Last Month</h3>
+        <table style="width: 100%; border-collapse: collapse;">
+          <tr>
+            <td style="padding: 10px; border-bottom: 1px solid #bdc3c7;"><strong>Income Change</strong></td>
+            <td style="padding: 10px; border-bottom: 1px solid #bdc3c7; text-align: right; color: ${data.lastMonth.incomeChange >= 0 ? '#27ae60' : '#e74c3c'}; font-weight: 600;">
+              ${data.lastMonth.incomeChange >= 0 ? '↑' : '↓'} ${Math.abs(data.lastMonth.incomeChange).toFixed(1)}% (${sym}${Math.abs(data.totalIncome - data.lastMonth.income).toFixed(2)})
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 10px; border-bottom: 1px solid #bdc3c7;"><strong>Expense Change</strong></td>
+            <td style="padding: 10px; border-bottom: 1px solid #bdc3c7; text-align: right; color: ${data.lastMonth.expenseChange >= 0 ? '#e74c3c' : '#27ae60'}; font-weight: 600;">
+              ${data.lastMonth.expenseChange >= 0 ? '↑' : '↓'} ${Math.abs(data.lastMonth.expenseChange).toFixed(1)}% (${sym}${Math.abs(data.totalExpense - data.lastMonth.expense).toFixed(2)})
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 10px;"><strong>Last Month Savings</strong></td>
+            <td style="padding: 10px; text-align: right; color: #3498db; font-weight: 600;">${sym}${data.lastMonth.savings.toFixed(2)}</td>
+          </tr>
+        </table>
       </div>
-      <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
-        <tr style="background: #6c63ff; color: white;">
-          <th style="padding: 10px; text-align: left;">Category</th>
-          <th style="padding: 10px; text-align: left;">Amount</th>
+      ` : ''}
+
+      <div style="font-size: 18px; font-weight: 700; color: #2c3e50; margin-top: 30px; margin-bottom: 15px; border-bottom: 2px solid #ecf0f1; padding-bottom: 10px;">
+        💰 Income by Category
+      </div>
+      <table style="width: 100%; border-collapse: collapse; margin-bottom: 25px;">
+        <tr style="background: #3498db; color: white;">
+          <th style="padding: 12px; text-align: left; font-weight: 600; font-size: 13px;">Category</th>
+          <th style="padding: 12px; text-align: right; font-weight: 600; font-size: 13px;">Amount</th>
         </tr>
         ${data.incomeByCategory.map((c, i) => `
-          <tr style="background: ${i % 2 === 0 ? '#fff' : '#f9f9f9'};">
-            <td style="padding: 10px; border-bottom: 1px solid #ddd;">${c.category}</td>
-            <td style="padding: 10px; border-bottom: 1px solid #ddd;">${sym}${c.amount.toFixed(2)}</td>
+          <tr style="background: ${i % 2 === 0 ? '#fff' : '#f8f9fa'}; border-bottom: 1px solid #ddd;">
+            <td style="padding: 12px; color: #2c3e50; font-size: 12px;">${c.category}</td>
+            <td style="padding: 12px; text-align: right; color: #27ae60; font-weight: 600; font-size: 12px;">${sym}${c.amount.toFixed(2)}</td>
           </tr>
         `).join('')}
       </table>
 
-      <div style="font-size: 16px; font-weight: bold; color: #6c63ff; margin-top: 20px; margin-bottom: 10px;">
-        Expense by Category
+      <div style="font-size: 18px; font-weight: 700; color: #2c3e50; margin-top: 30px; margin-bottom: 15px; border-bottom: 2px solid #ecf0f1; padding-bottom: 10px;">
+        💸 Expense by Category
       </div>
       <table style="width: 100%; border-collapse: collapse;">
-        <tr style="background: #6c63ff; color: white;">
-          <th style="padding: 10px; text-align: left;">Category</th>
-          <th style="padding: 10px; text-align: left;">Amount</th>
+        <tr style="background: #e74c3c; color: white;">
+          <th style="padding: 12px; text-align: left; font-weight: 600; font-size: 13px;">Category</th>
+          <th style="padding: 12px; text-align: right; font-weight: 600; font-size: 13px;">Amount</th>
         </tr>
         ${data.expenseByCategory.map((c, i) => `
-          <tr style="background: ${i % 2 === 0 ? '#fff' : '#f9f9f9'};">
-            <td style="padding: 10px; border-bottom: 1px solid #ddd;">${c.category}</td>
-            <td style="padding: 10px; border-bottom: 1px solid #ddd;">${sym}${c.amount.toFixed(2)}</td>
+          <tr style="background: ${i % 2 === 0 ? '#fff' : '#f8f9fa'}; border-bottom: 1px solid #ddd;">
+            <td style="padding: 12px; color: #2c3e50; font-size: 12px;">${c.category}</td>
+            <td style="padding: 12px; text-align: right; color: #e74c3c; font-weight: 600; font-size: 12px;">${sym}${c.amount.toFixed(2)}</td>
           </tr>
         `).join('')}
       </table>
 
-      <p style="margin-top: 30px; color: #999; font-size: 12px;">
-        Generated on ${new Date().toLocaleString()}
+      <p style="margin-top: 40px; color: #7f8c8d; font-size: 11px; text-align: center; border-top: 1px solid #ecf0f1; padding-top: 15px;">
+        Generated on ${new Date().toLocaleString()} | Finance Tracker
       </p>
     </div>
   `
@@ -1146,10 +1473,10 @@ function downloadReportPDF() {
   element.innerHTML = htmlContent
 
   const opt = {
-    margin: 10,
+    margin: [15, 15, 15, 15],
     filename: `Finance-Report-${month}-${year}.pdf`,
-    image: { type: 'jpeg', quality: 0.98 },
-    html2canvas: { scale: 2 },
+    image: { type: 'jpeg', quality: 1 },
+    html2canvas: { scale: 3, useCORS: true, allowTaint: true },
     jsPDF: { orientation: 'portrait', unit: 'mm', format: 'a4' }
   }
 
@@ -1299,7 +1626,7 @@ function renderRecurringExpensesList(expenses) {
           <span style="float:right">Due: ${next}</span>
         </div>
         <div style="margin-top:8px">
-          <button class="btn-secondary btn-sm" onclick="editRecurringExpense('${exp.id}')">Edit</button>
+          <button class="btn-secondary btn-sm" onclick="showEditRecurringModal('${exp.id}')">Edit</button>
           <button class="btn-danger btn-sm" style="margin-left:4px" onclick="deleteRecurringExpense('${exp.id}')">Delete</button>
         </div>
       </div>`
@@ -1347,22 +1674,115 @@ async function addRecurringExpense() {
   }
 }
 
-async function editRecurringExpense(id) {
-  // Simple implementation - user can delete and re-add for now
-  toast('Edit via delete and re-add for now', 'info')
+function showEditRecurringModal(id) {
+  const modal = document.getElementById('modal-edit-recurring')
+  modal.dataset.recId = id
+
+  // Find recurring expense data
+  try {
+    fetch(`${API}/api/recurring-expenses`, { headers: authHeaders() })
+      .then(r => r.json())
+      .then(expenses => {
+        const expense = expenses.find(e => e.id === id)
+        if (expense) {
+          document.getElementById('edit-rec-name').value = expense.name
+          document.getElementById('edit-rec-amount').value = expense.amount
+          document.getElementById('edit-rec-currency').value = expense.currency
+          document.getElementById('edit-rec-frequency').value = expense.frequency
+          document.getElementById('edit-rec-duedate').value = expense.nextDueDate.split('T')[0]
+          modal.style.display = 'flex'
+        }
+      })
+  } catch (e) {
+    toast('Error loading expense details', 'error')
+  }
 }
 
-async function deleteRecurringExpense(id) {
-  if (!confirm('Delete this recurring expense?')) return
+function closeEditRecurringModal() {
+  document.getElementById('modal-edit-recurring').style.display = 'none'
+}
+
+async function saveRecurringExpenseEdit() {
+  const id = document.getElementById('modal-edit-recurring').dataset.recId
+  const name = document.getElementById('edit-rec-name').value.trim()
+  const amount = document.getElementById('edit-rec-amount').value
+  const currency = document.getElementById('edit-rec-currency').value
+  const frequency = document.getElementById('edit-rec-frequency').value
+  const nextDueDate = document.getElementById('edit-rec-duedate').value
+
+  if (!name || !amount || !frequency || !nextDueDate) {
+    toast('Please fill all required fields', 'error')
+    return
+  }
+
   try {
     const res = await fetch(`${API}/api/recurring-expenses/${id}`, {
-      method: 'DELETE',
-      headers: authHeaders()
+      method: 'PATCH',
+      headers: authHeaders(),
+      body: JSON.stringify({
+        name,
+        amount: Number(amount),
+        currency,
+        frequency,
+        nextDueDate
+      })
     })
-    if (!res.ok) { toast('Failed to delete', 'error'); return }
+
+    const data = await res.json()
+    if (!res.ok) {
+      toast(data.message || 'Failed to update', 'error')
+      return
+    }
+
+    closeEditRecurringModal()
     await loadRecurringExpenses()
-    toast('Deleted', 'success')
+    toast('Recurring expense updated ✓', 'success')
   } catch (e) {
-    toast('Error deleting', 'error')
+    toast('Error updating recurring expense', 'error')
   }
+}
+
+function deleteRecurringExpenseFromModal() {
+  const id = document.getElementById('modal-edit-recurring').dataset.recId
+  closeEditRecurringModal()
+  showDeleteConfirmModal(
+    async () => {
+      try {
+        const res = await fetch(`${API}/api/recurring-expenses/${id}`, {
+          method: 'DELETE',
+          headers: authHeaders()
+        })
+
+        if (!res.ok) {
+          toast('Failed to delete', 'error')
+          return
+        }
+
+        await loadRecurringExpenses()
+        toast('Recurring expense deleted ✓', 'success')
+      } catch (e) {
+        toast('Error deleting', 'error')
+      }
+    },
+    'Delete this recurring expense? This action cannot be undone.'
+  )
+}
+
+function deleteRecurringExpense(id) {
+  showDeleteConfirmModal(
+    async () => {
+      try {
+        const res = await fetch(`${API}/api/recurring-expenses/${id}`, {
+          method: 'DELETE',
+          headers: authHeaders()
+        })
+        if (!res.ok) { toast('Failed to delete', 'error'); return }
+        await loadRecurringExpenses()
+        toast('Recurring expense deleted ✓', 'success')
+      } catch (e) {
+        toast('Error deleting', 'error')
+      }
+    },
+    'Delete this recurring expense? This action cannot be undone.'
+  )
 }

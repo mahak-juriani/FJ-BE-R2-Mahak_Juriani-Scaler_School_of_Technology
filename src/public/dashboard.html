@@ -56,7 +56,10 @@
 
     <!-- Currency + user bar -->
     <div class="top-bar">
-      <div id="welcome-msg" class="text-muted">Loading…</div>
+      <div>
+        <div id="welcome-msg" class="text-muted">Loading…</div>
+        <div style="font-size:12px;color:var(--text-muted);margin-top:4px">Email: <strong id="user-email">—</strong> <button style="border:none;background:none;color:var(--primary);cursor:pointer;text-decoration:underline;padding:0" onclick="showEditEmailModal()">Change</button></div>
+      </div>
       <div class="currency-select-wrap">
         <span>Display Currency:</span>
         <select id="global-currency" onchange="onCurrencyChange()">
@@ -85,13 +88,13 @@
           <div class="stat-label">Total Income</div>
           <div class="stat-value" id="total-income">—</div>
           <div class="stat-icon">💵</div>
-          <button class="btn-secondary btn-sm" style="margin-top:12px;width:100%" onclick="quickAddIncome()">+ Add Income</button>
+          <button class="btn-secondary btn-sm" style="margin-top:12px;width:100%" onclick="goToAddIncome()">+ Add Income</button>
         </div>
         <div class="stat-card expense">
           <div class="stat-label">Total Expense</div>
           <div class="stat-value" id="total-expense">—</div>
           <div class="stat-icon">💸</div>
-          <button class="btn-secondary btn-sm" style="margin-top:12px;width:100%" onclick="quickAddExpense()">+ Add Expense</button>
+          <button class="btn-secondary btn-sm" style="margin-top:12px;width:100%" onclick="goToAddExpense()">+ Add Expense</button>
         </div>
         <div class="stat-card savings">
           <div class="stat-label">Net Savings</div>
@@ -120,6 +123,7 @@
           <strong>Recent Transactions</strong>
           <button class="btn-secondary btn-sm" onclick="showSection('transactions')">View All</button>
         </div>
+        <p style="font-size:12px;color:var(--text-muted);margin:-8px 0 12px 0">💡 Double-click a transaction to edit</p>
         <div class="table-wrapper">
           <table>
             <thead>
@@ -139,7 +143,7 @@
       </div>
 
       <!-- Floating Action Button -->
-      <button class="fab" id="fab-add-tx" onclick="showFABOptions()" title="Add Transaction or Import">+</button>
+      <button class="fab" id="fab-add-tx" onclick="showSection('transactions');setTimeout(() => document.getElementById('tx-amount').focus(), 100)" title="Add Transaction or Import">+</button>
     </section>
 
     <!-- ============ SECTION: TRANSACTIONS ============ -->
@@ -159,7 +163,8 @@
           </div>
           <div class="form-group">
             <label for="tx-description">Description</label>
-            <input id="tx-description" placeholder="e.g. Salary, Dinner, Rent…" />
+            <input id="tx-description" placeholder="e.g. Salary, Dinner, Rent…" oninput="onDescriptionChange()" />
+            <div style="font-size:11px;color:var(--text-muted);margin-top:4px">💡 Type to auto-detect category</div>
           </div>
           <div class="form-row">
             <div class="form-group">
@@ -382,6 +387,10 @@
           </div>
         </div>
 
+        <div id="rep-comparison" style="display:none;margin-top:20px;border-top:1px solid #ddd;padding-top:20px">
+          <strong style="display:block;margin-bottom:12px">📊 Comparison with Last Month</strong>
+        </div>
+
         <div class="panel-grid">
           <div class="card">
             <strong style="display:block;margin-bottom:12px">Income by Category</strong>
@@ -528,8 +537,8 @@
           </select>
         </div>
       </div>
-      <div class="form-group" id="modal-tx-cat-group" style="display:none;">
-        <label for="modal-tx-cat">Category *</label>
+      <div class="form-group" id="modal-tx-cat-group">
+        <label for="modal-tx-cat">Category</label>
         <select id="modal-tx-cat" onchange="onModalCategoryChange()">
           <option value="">— Select category —</option>
           <option value="__add__">+ Add New Category</option>
@@ -539,10 +548,97 @@
         <label for="modal-tx-date">Date *</label>
         <input id="modal-tx-date" type="date" />
       </div>
+      <div class="form-group">
+        <label for="modal-tx-receipt">Receipt (Optional - JPG/PNG/PDF, max 5MB)</label>
+        <input id="modal-tx-receipt" type="file" accept="image/*,.pdf" style="color:var(--text-muted)" />
+      </div>
     </div>
     <div class="modal-footer">
       <button class="btn-secondary" onclick="closeQuickTxModal()">Cancel</button>
       <button class="btn-primary" onclick="submitQuickTransaction()">Create</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Recurring Expense Modal -->
+<div id="modal-edit-recurring" class="modal" style="display:none;">
+  <div class="modal-overlay" onclick="closeEditRecurringModal()"></div>
+  <div class="modal-content" style="max-width:400px;">
+    <div class="modal-header">
+      <h3>Edit Recurring Expense</h3>
+      <button class="modal-close" onclick="closeEditRecurringModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label for="edit-rec-name">Name *</label>
+        <input id="edit-rec-name" placeholder="e.g. Netflix, Rent..." />
+      </div>
+      <div class="form-group">
+        <label for="edit-rec-amount">Amount *</label>
+        <input id="edit-rec-amount" type="number" step="0.01" placeholder="0.00" />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="edit-rec-currency">Currency</label>
+          <select id="edit-rec-currency">
+            <option value="INR">INR</option>
+            <option value="USD">USD</option>
+            <option value="EUR">EUR</option>
+            <option value="GBP">GBP</option>
+            <option value="JPY">JPY</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="edit-rec-frequency">Frequency *</label>
+          <select id="edit-rec-frequency">
+            <option value="DAILY">Daily</option>
+            <option value="WEEKLY">Weekly</option>
+            <option value="MONTHLY">Monthly</option>
+            <option value="YEARLY">Yearly</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="edit-rec-duedate">Next Due Date *</label>
+        <input id="edit-rec-duedate" type="date" />
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-danger" onclick="deleteRecurringExpenseFromModal()">Delete</button>
+      <div style="flex:1"></div>
+      <button class="btn-secondary" onclick="closeEditRecurringModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveRecurringExpenseEdit()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Transaction Modal -->
+<div id="modal-edit-tx" class="modal" style="display:none;">
+  <div class="modal-overlay" onclick="closeEditTxModal()"></div>
+  <div class="modal-content" style="max-width:400px;">
+    <div class="modal-header">
+      <h3>Edit Transaction</h3>
+      <button class="modal-close" onclick="closeEditTxModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label for="edit-tx-amount">Amount *</label>
+        <input id="edit-tx-amount" type="number" step="0.01" placeholder="0.00" />
+      </div>
+      <div class="form-group">
+        <label for="edit-tx-description">Description</label>
+        <input id="edit-tx-description" placeholder="Enter description..." />
+      </div>
+      <div class="form-group">
+        <label for="edit-tx-date">Date *</label>
+        <input id="edit-tx-date" type="date" />
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-danger" onclick="deleteTxFromModal()">Delete</button>
+      <div style="flex:1"></div>
+      <button class="btn-secondary" onclick="closeEditTxModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveTransactionEdit()">Save</button>
     </div>
   </div>
 </div>
@@ -571,6 +667,47 @@
     <div class="modal-footer">
       <button class="btn-secondary" onclick="closeAddCategoryModal()">Cancel</button>
       <button class="btn-primary" onclick="submitQuickCategory()">Create</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Email Modal -->
+<div id="modal-edit-email" class="modal" style="display:none;">
+  <div class="modal-overlay" onclick="closeEditEmailModal()"></div>
+  <div class="modal-content" style="max-width:400px;">
+    <div class="modal-header">
+      <h3>Update Email for Alerts</h3>
+      <button class="modal-close" onclick="closeEditEmailModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label for="new-email">Email Address *</label>
+        <input id="new-email" type="email" placeholder="your@email.com" />
+        <div style="font-size:12px;color:var(--text-muted);margin-top:8px">Budget and savings alerts will be sent to this email</div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeEditEmailModal()">Cancel</button>
+      <button class="btn-primary" onclick="updateEmail()">Save Email</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div id="modal-confirm-delete" class="modal" style="display:none;">
+  <div class="modal-overlay" onclick="closeDeleteConfirmModal()"></div>
+  <div class="modal-content" style="max-width:350px;">
+    <div class="modal-header">
+      <h3>⚠️ Confirm Delete</h3>
+      <button class="modal-close" onclick="closeDeleteConfirmModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="delete-confirm-message" style="color:#555;margin:0">Are you sure you want to delete this?</p>
+      <p style="font-size:12px;color:#999;margin-top:12px">This action cannot be undone.</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeDeleteConfirmModal()">Cancel</button>
+      <button class="btn-danger" onclick="confirmDelete()">Delete</button>
     </div>
   </div>
 </div>

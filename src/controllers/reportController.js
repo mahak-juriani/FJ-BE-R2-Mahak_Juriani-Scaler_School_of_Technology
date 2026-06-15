@@ -12,6 +12,7 @@ exports.monthly = async (req, res) => {
     const year = Number(req.query.year) || new Date().getFullYear()
     const targetCurrency = req.query.currency || 'INR'
 
+    // Current month data
     const startOfMonth = new Date(year, month - 1, 1)
     const endOfMonth = new Date(year, month, 1)
 
@@ -24,7 +25,19 @@ exports.monthly = async (req, res) => {
       orderBy: { date: 'asc' }
     })
 
-    // Convert amounts to target currency and group by category
+    // Last month data for comparison
+    const lastMonthStart = new Date(year, month - 2, 1)
+    const lastMonthEnd = new Date(year, month - 1, 1)
+
+    const lastMonthTransactions = await prisma.transaction.findMany({
+      where: {
+        userId: req.user.id,
+        date: { gte: lastMonthStart, lt: lastMonthEnd }
+      },
+      include: { category: true }
+    })
+
+    // Process current month
     let totalIncome = 0
     let totalExpense = 0
     const incomeByCategory = {}
@@ -43,6 +56,24 @@ exports.monthly = async (req, res) => {
       }
     }
 
+    // Process last month for comparison
+    let lastMonthIncome = 0
+    let lastMonthExpense = 0
+
+    for (const tx of lastMonthTransactions) {
+      const convertedAmount = await convert(Number(tx.amount), tx.currency || 'INR', targetCurrency)
+
+      if (tx.type === 'INCOME') {
+        lastMonthIncome += convertedAmount
+      } else {
+        lastMonthExpense += convertedAmount
+      }
+    }
+
+    // Calculate percentage changes
+    const incomeChange = lastMonthIncome > 0 ? ((totalIncome - lastMonthIncome) / lastMonthIncome) * 100 : 0
+    const expenseChange = lastMonthExpense > 0 ? ((totalExpense - lastMonthExpense) / lastMonthExpense) * 100 : 0
+
     res.json({
       month,
       year,
@@ -58,6 +89,14 @@ exports.monthly = async (req, res) => {
         category: name,
         amount: parseFloat(amount.toFixed(2))
       })),
+      // Last month comparison
+      lastMonth: lastMonthTransactions.length > 0 ? {
+        income: parseFloat(lastMonthIncome.toFixed(2)),
+        expense: parseFloat(lastMonthExpense.toFixed(2)),
+        savings: parseFloat((lastMonthIncome - lastMonthExpense).toFixed(2)),
+        incomeChange: parseFloat(incomeChange.toFixed(2)),
+        expenseChange: parseFloat(expenseChange.toFixed(2))
+      } : null,
       transactions: transactions.map(tx => ({
         ...tx,
         amount: Number(tx.amount)

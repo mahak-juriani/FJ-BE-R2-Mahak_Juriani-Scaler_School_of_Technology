@@ -13,13 +13,18 @@ exports.checkBudget = async (userId, categoryId) => {
     const month = now.getMonth() + 1
     const year = now.getFullYear()
 
+    console.log(`[BudgetCheck] Checking budget for user ${userId}, category ${categoryId}, month ${month}/${year}`)
+
     // Find budget for this category/month/year
     const budget = await prisma.budget.findFirst({
       where: { userId, categoryId, month, year },
       include: { category: true }
     })
 
-    if (!budget) return
+    if (!budget) {
+      console.log(`[BudgetCheck] No budget found for this category/month`)
+      return
+    }
 
     // Sum all expense transactions for this category this month
     const startOfMonth = new Date(year, month - 1, 1)
@@ -39,27 +44,115 @@ exports.checkBudget = async (userId, categoryId) => {
 
     console.log(`[BudgetCheck] Category: ${budget.category?.name}, Spent: ${spent}, Limit: ${limit}`)
 
-    if (spent > limit) {
-      // Fetch user for email
-      const user = await prisma.user.findUnique({ where: { id: userId } })
-      if (!user?.email) return
+    const percentage = ((spent / limit) * 100).toFixed(1)
 
-      console.log(`[BudgetCheck] OVER LIMIT — sending email to ${user.email}`)
+    // Fetch user for email
+    const user = await prisma.user.findUnique({ where: { id: userId } })
+    if (!user?.email) return
+
+    let shouldAlert = false
+    let severity = ''
+    let subject = ''
+
+    if (spent > limit) {
+      // Critical: over budget
+      shouldAlert = true
+      severity = 'CRITICAL'
+      const overage = spent - limit
+      subject = `🚨 Budget Exceeded: ${budget.category?.name || 'Category'} (${percentage}%)`
 
       await emailService.send(
         user.email,
-        `⚠️ Budget Alert: ${budget.category?.name || 'Category'} limit exceeded`,
-        `You have spent ${spent} which exceeds your monthly limit of ${limit}.`,
+        subject,
+        `You have spent ₹${spent.toFixed(2)} which exceeds your monthly limit of ₹${limit.toFixed(2)}. You are over by ₹${overage.toFixed(2)}.`,
         `
-          <h2 style="color:#e74c3c">⚠️ Budget Limit Exceeded</h2>
-          <p><strong>Category:</strong> ${budget.category?.name || 'General'}</p>
-          <p><strong>Monthly Limit:</strong> ₹${limit.toFixed(2)}</p>
-          <p><strong>Total Spent This Month:</strong> ₹${spent.toFixed(2)}</p>
-          <p><strong>Over by:</strong> ₹${(spent - limit).toFixed(2)}</p>
-          <hr/>
-          <p style="color:#888">This is an automated alert from your Finance Tracker.</p>
+          <div style="font-family: Arial, sans-serif; max-width: 500px; margin: 0 auto;">
+            <h2 style="color:#e74c3c; border-bottom: 2px solid #e74c3c; padding-bottom: 10px;">🚨 Budget Limit Exceeded</h2>
+
+            <div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; margin: 15px 0; border-radius: 4px;">
+              <p style="margin: 0; font-size: 14px;"><strong>Category:</strong> ${budget.category?.name || 'General'}</p>
+              <p style="margin: 8px 0 0 0; font-size: 14px;"><strong>Month:</strong> ${new Date(year, month - 1).toLocaleString('default', { month: 'long', year: 'numeric' })}</p>
+            </div>
+
+            <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+              <tr style="background: #f5f5f5;">
+                <td style="padding: 12px; border: 1px solid #ddd;"><strong>Monthly Limit</strong></td>
+                <td style="padding: 12px; border: 1px solid #ddd; text-align: right; color: #27ae60;"><strong>₹${limit.toFixed(2)}</strong></td>
+              </tr>
+              <tr>
+                <td style="padding: 12px; border: 1px solid #ddd;"><strong>Amount Spent</strong></td>
+                <td style="padding: 12px; border: 1px solid #ddd; text-align: right; color: #e74c3c;"><strong>₹${spent.toFixed(2)}</strong></td>
+              </tr>
+              <tr style="background: #ffe6e6;">
+                <td style="padding: 12px; border: 1px solid #ddd;"><strong>Over Budget By</strong></td>
+                <td style="padding: 12px; border: 1px solid #ddd; text-align: right; color: #c0392b;"><strong>₹${(spent - limit).toFixed(2)} (${percentage}%)</strong></td>
+              </tr>
+            </table>
+
+            <div style="background: #ecf0f1; padding: 15px; border-radius: 4px; margin: 15px 0;">
+              <p style="margin: 0; color: #2c3e50; font-size: 13px;"><strong>⚡ Action Needed:</strong></p>
+              <ul style="margin: 10px 0 0 20px; color: #555; font-size: 13px;">
+                <li>Review your recent transactions in this category</li>
+                <li>Consider reducing spending or increasing your budget limit</li>
+                <li>Plan your expenses for the rest of the month</li>
+              </ul>
+            </div>
+
+            <p style="margin-top: 20px; color: #7f8c8d; font-size: 12px; border-top: 1px solid #ddd; padding-top: 15px;">
+              This is an automated alert from your Finance Tracker.
+            </p>
+          </div>
         `
       )
+    } else if (spent > limit * 0.8) {
+      // Warning: near limit (80%+)
+      shouldAlert = true
+      severity = 'WARNING'
+      subject = `⚠️ Budget Warning: ${budget.category?.name || 'Category'} is ${percentage}% spent`
+
+      await emailService.send(
+        user.email,
+        subject,
+        `You have spent ₹${spent.toFixed(2)} out of your monthly limit of ₹${limit.toFixed(2)} (${percentage}%). Only ₹${(limit - spent).toFixed(2)} remaining.`,
+        `
+          <div style="font-family: Arial, sans-serif; max-width: 500px; margin: 0 auto;">
+            <h2 style="color:#f39c12; border-bottom: 2px solid #f39c12; padding-bottom: 10px;">⚠️ Budget Limit Warning</h2>
+
+            <div style="background: #fff8e1; border-left: 4px solid #ffc107; padding: 15px; margin: 15px 0; border-radius: 4px;">
+              <p style="margin: 0; font-size: 14px;"><strong>Category:</strong> ${budget.category?.name || 'General'}</p>
+              <p style="margin: 8px 0 0 0; font-size: 14px;"><strong>Month:</strong> ${new Date(year, month - 1).toLocaleString('default', { month: 'long', year: 'numeric' })}</p>
+            </div>
+
+            <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+              <tr style="background: #f5f5f5;">
+                <td style="padding: 12px; border: 1px solid #ddd;"><strong>Monthly Limit</strong></td>
+                <td style="padding: 12px; border: 1px solid #ddd; text-align: right; color: #27ae60;"><strong>₹${limit.toFixed(2)}</strong></td>
+              </tr>
+              <tr>
+                <td style="padding: 12px; border: 1px solid #ddd;"><strong>Amount Spent</strong></td>
+                <td style="padding: 12px; border: 1px solid #ddd; text-align: right; color: #f39c12;"><strong>₹${spent.toFixed(2)}</strong></td>
+              </tr>
+              <tr style="background: #fff8e1;">
+                <td style="padding: 12px; border: 1px solid #ddd;"><strong>Remaining Budget</strong></td>
+                <td style="padding: 12px; border: 1px solid #ddd; text-align: right; color: #e67e22;"><strong>₹${(limit - spent).toFixed(2)} (${(100 - percentage).toFixed(1)}%)</strong></td>
+              </tr>
+            </table>
+
+            <div style="background: #ecf0f1; padding: 15px; border-radius: 4px; margin: 15px 0;">
+              <p style="margin: 0; color: #2c3e50; font-size: 13px;"><strong>💡 Suggestion:</strong></p>
+              <p style="margin: 8px 0 0 0; color: #555; font-size: 13px;">You've used ${percentage}% of your budget. Be mindful of remaining expenses to avoid going over.</p>
+            </div>
+
+            <p style="margin-top: 20px; color: #7f8c8d; font-size: 12px; border-top: 1px solid #ddd; padding-top: 15px;">
+              This is an automated alert from your Finance Tracker.
+            </p>
+          </div>
+        `
+      )
+    }
+
+    if (shouldAlert) {
+      console.log(`[BudgetCheck] ${severity} — sending email to ${user.email}`)
     }
   } catch (err) {
     // Non-fatal — log but don't crash the transaction flow
@@ -143,9 +236,7 @@ exports.checkSavings = async (userId) => {
       `
     }
 
-    if (severity && severity !== 'WARNING') {
-      // Only send critical alerts automatically
-      // Users can opt-in to warning emails in future
+    if (severity) {
       console.log(`[SavingsCheck] ${severity} — sending email to ${user.email}`)
       await emailService.send(user.email, subject, message, html)
     }

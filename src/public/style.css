@@ -329,3 +329,21 @@ tbody tr:last-child { border-bottom: none; }
   padding: 16px 20px; border-top: 1px solid var(--border);
   display: flex; justify-content: flex-end; gap: 12px;
 }
+
+/* Date Input Styling */
+input[type="date"] {
+  cursor: pointer;
+  padding: 10px 14px !important;
+  font-size: 14px;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.6;
+  filter: invert(0.8);
+  transition: opacity 0.2s;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
