@@ -49,9 +49,20 @@ window.addEventListener('DOMContentLoaded', () => {
   // Set default dates
   const today = new Date()
   const txDateEl = document.getElementById('tx-date')
-  if (txDateEl) txDateEl.value = today.toISOString().split('T')[0]
+  if (txDateEl) {
+    txDateEl.value = today.toISOString().split('T')[0]
+    // Auto-open calendar on click
+    txDateEl.addEventListener('click', function() {
+      if (this.showPicker) this.showPicker()
+    })
+  }
   const receiptDateEl = document.getElementById('receipt-date')
-  if (receiptDateEl) receiptDateEl.value = today.toISOString().split('T')[0]
+  if (receiptDateEl) {
+    receiptDateEl.value = today.toISOString().split('T')[0]
+    receiptDateEl.addEventListener('click', function() {
+      if (this.showPicker) this.showPicker()
+    })
+  }
 
   const budgetMonthEl = document.getElementById('budget-month')
   const budgetYearEl = document.getElementById('budget-year')
@@ -438,82 +449,106 @@ function onTxTypeChange() {
 }
 
 function onDescriptionChange() {
-  const description = document.getElementById('tx-description').value.toLowerCase()
+  const description = document.getElementById('tx-description').value.toLowerCase().trim()
   const categorySelect = document.getElementById('tx-category')
+  const typeSelect = document.getElementById('tx-type')
 
   if (!description || !categorySelect) return
 
-  // Get all options
-  const options = categorySelect.querySelectorAll('option')
-  let matched = false
+  // Keyword map with type (INCOME or EXPENSE)
+  const keywordMap = {
+    // EXPENSE - Food & Dining
+    'swiggy': { category: 'Food & Dining', type: 'EXPENSE' },
+    'zomato': { category: 'Food & Dining', type: 'EXPENSE' },
+    'ubereats': { category: 'Food & Dining', type: 'EXPENSE' },
+    'cafe': { category: 'Food & Dining', type: 'EXPENSE' },
+    'coffee': { category: 'Food & Dining', type: 'EXPENSE' },
+    'restaurant': { category: 'Food & Dining', type: 'EXPENSE' },
+    'pizza': { category: 'Food & Dining', type: 'EXPENSE' },
+    'burger': { category: 'Food & Dining', type: 'EXPENSE' },
+    'dinner': { category: 'Food & Dining', type: 'EXPENSE' },
+    'lunch': { category: 'Food & Dining', type: 'EXPENSE' },
+    'breakfast': { category: 'Food & Dining', type: 'EXPENSE' },
+    'food': { category: 'Food & Dining', type: 'EXPENSE' },
 
-  // Check each category option's keywords
-  for (const option of options) {
-    const categoryName = option.textContent.toLowerCase()
+    // EXPENSE - Transportation
+    'uber': { category: 'Transportation', type: 'EXPENSE' },
+    'ola': { category: 'Transportation', type: 'EXPENSE' },
+    'taxi': { category: 'Transportation', type: 'EXPENSE' },
+    'bus': { category: 'Transportation', type: 'EXPENSE' },
+    'train': { category: 'Transportation', type: 'EXPENSE' },
+    'flight': { category: 'Transportation', type: 'EXPENSE' },
 
-    // Simple keyword matching - check if any word in description matches category name
-    if (categoryName.includes(description) || description.includes(categoryName.split(' ')[0])) {
-      categorySelect.value = option.value
-      matched = true
-      break
-    }
+    // EXPENSE - Entertainment
+    'netflix': { category: 'Entertainment', type: 'EXPENSE' },
+    'spotify': { category: 'Entertainment', type: 'EXPENSE' },
+    'movie': { category: 'Entertainment', type: 'EXPENSE' },
+    'cinema': { category: 'Entertainment', type: 'EXPENSE' },
+    'game': { category: 'Entertainment', type: 'EXPENSE' },
+
+    // EXPENSE - Shopping
+    'amazon': { category: 'Shopping', type: 'EXPENSE' },
+    'flipkart': { category: 'Shopping', type: 'EXPENSE' },
+    'blinkit': { category: 'Shopping', type: 'EXPENSE' },
+    'mall': { category: 'Shopping', type: 'EXPENSE' },
+    'shop': { category: 'Shopping', type: 'EXPENSE' },
+
+    // EXPENSE - Utilities
+    'electricity': { category: 'Utilities', type: 'EXPENSE' },
+    'water': { category: 'Utilities', type: 'EXPENSE' },
+    'gas': { category: 'Utilities', type: 'EXPENSE' },
+    'bill': { category: 'Utilities', type: 'EXPENSE' },
+    'internet': { category: 'Utilities', type: 'EXPENSE' },
+    'phone': { category: 'Utilities', type: 'EXPENSE' },
+
+    // EXPENSE - Healthcare
+    'hospital': { category: 'Healthcare', type: 'EXPENSE' },
+    'doctor': { category: 'Healthcare', type: 'EXPENSE' },
+    'medicine': { category: 'Healthcare', type: 'EXPENSE' },
+    'pharmacy': { category: 'Healthcare', type: 'EXPENSE' },
+    'dental': { category: 'Healthcare', type: 'EXPENSE' },
+
+    // EXPENSE - Rent
+    'rent': { category: 'Rent', type: 'EXPENSE' },
+
+    // INCOME
+    'salary': { category: 'Salary', type: 'INCOME' },
+    'freelance': { category: 'Freelance', type: 'INCOME' },
+    'bonus': { category: 'Bonus', type: 'INCOME' },
+    'dividend': { category: 'Investments', type: 'INCOME' },
+    'interest': { category: 'Investments', type: 'INCOME' },
+    'gift': { category: 'Gifts', type: 'INCOME' }
   }
 
-  // If not matched by category name, check description against known keywords
-  if (!matched) {
-    const keywordMap = {
-      'swiggy': 'Food & Dining',
-      'zomato': 'Food & Dining',
-      'ubereats': 'Food & Dining',
-      'cafe': 'Food & Dining',
-      'restaurant': 'Food & Dining',
-      'pizza': 'Food & Dining',
-      'burger': 'Food & Dining',
-      'food': 'Food & Dining',
-      'uber': 'Transportation',
-      'ola': 'Transportation',
-      'taxi': 'Transportation',
-      'bus': 'Transportation',
-      'train': 'Transportation',
-      'flight': 'Transportation',
-      'netflix': 'Entertainment',
-      'spotify': 'Entertainment',
-      'movie': 'Entertainment',
-      'cinema': 'Entertainment',
-      'game': 'Entertainment',
-      'amazon': 'Shopping',
-      'flipkart': 'Shopping',
-      'mall': 'Shopping',
-      'shop': 'Shopping',
-      'electricity': 'Utilities',
-      'water': 'Utilities',
-      'gas': 'Utilities',
-      'bill': 'Utilities',
-      'internet': 'Utilities',
-      'phone': 'Utilities',
-      'hospital': 'Healthcare',
-      'doctor': 'Healthcare',
-      'medicine': 'Healthcare',
-      'pharmacy': 'Healthcare',
-      'dental': 'Healthcare',
-      'rent': 'Rent',
-      'salary': 'Salary',
-      'freelance': 'Freelance',
-      'bonus': 'Bonus'
-    }
+  // Function to match whole words only
+  const matchKeyword = (text, keyword) => {
+    const regex = new RegExp(`\\b${keyword}\\b`, 'i')
+    return regex.test(text)
+  }
 
-    // Check if any keyword matches
-    for (const [keyword, categoryName] of Object.entries(keywordMap)) {
-      if (description.includes(keyword)) {
-        // Find the option with this category name
-        for (const option of options) {
-          if (option.textContent.includes(categoryName)) {
-            categorySelect.value = option.value
-            break
-          }
-        }
-        break
+  // Find matching keyword
+  let matched = false
+  for (const [keyword, data] of Object.entries(keywordMap)) {
+    if (matchKeyword(description, keyword)) {
+      const { category, type } = data
+
+      // Update type
+      if (typeSelect) {
+        typeSelect.value = type
+        onTxTypeChange()
       }
+
+      // Update category
+      const options = categorySelect.querySelectorAll('option')
+      for (const option of options) {
+        if (option.textContent.includes(category)) {
+          categorySelect.value = option.value
+          matched = true
+          break
+        }
+      }
+
+      if (matched) break
     }
   }
 }
@@ -539,9 +574,16 @@ function goToAddExpense() {
 // ─── Quick Transaction Modal ──────────────────────────────────
 function showAddTransactionModal() {
   const modal = document.getElementById('modal-quick-tx')
-  document.getElementById('modal-tx-date').value = new Date().toISOString().split('T')[0]
+  const dateEl = document.getElementById('modal-tx-date')
+  dateEl.value = new Date().toISOString().split('T')[0]
   document.getElementById('modal-tx-type').value = 'EXPENSE'
   onModalTxTypeChange()
+
+  // Auto-open calendar on click
+  dateEl.addEventListener('click', function() {
+    if (this.showPicker) this.showPicker()
+  })
+
   modal.style.display = 'flex'
   document.getElementById('modal-tx-amount').focus()
 }
@@ -1147,7 +1189,13 @@ function showEditTxModal(id) {
     document.getElementById('edit-tx-amount').value = Number(tx.amount)
     document.getElementById('edit-tx-description').value = tx.description || ''
     const dateISO = new Date(tx.date).toISOString().split('T')[0]
-    document.getElementById('edit-tx-date').value = dateISO
+    const dateEl = document.getElementById('edit-tx-date')
+    dateEl.value = dateISO
+
+    // Auto-open calendar on click
+    dateEl.addEventListener('click', function() {
+      if (this.showPicker) this.showPicker()
+    })
 
     modal.style.display = 'flex'
     document.getElementById('edit-tx-amount').focus()
@@ -1225,6 +1273,30 @@ function deleteTxFromModal() {
 }
 
 // ─── Budgets ──────────────────────────────────────────────────
+async function saveOverallBudget() {
+  const limit = document.getElementById('overall-budget-limit').value
+  const month = document.getElementById('overall-budget-month').value
+  const year = document.getElementById('overall-budget-year').value
+
+  if (!limit || Number(limit) <= 0) { toast('Please enter a valid budget limit', 'error'); return }
+
+  try {
+    const res = await fetch(`${API}/api/budgets/overall`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ limit: Number(limit), month: Number(month), year: Number(year) })
+    })
+    const data = await res.json()
+    if (!res.ok) { toast(data.message || 'Failed to save overall budget', 'error'); return }
+
+    document.getElementById('overall-budget-limit').value = ''
+    await loadBudgetProgress()
+    toast('Overall budget saved! ✓', 'success')
+  } catch (e) {
+    toast('Error saving overall budget', 'error')
+  }
+}
+
 async function saveBudget() {
   const categoryId = document.getElementById('budget-category').value
   const limit = document.getElementById('budget-limit').value
@@ -1244,7 +1316,7 @@ async function saveBudget() {
     if (!res.ok) { toast(data.message || 'Failed to save budget', 'error'); return }
     await loadBudgetProgress()
     document.getElementById('budget-limit').value = ''
-    toast('Budget saved!', 'success')
+    toast('Category budget saved! ✓', 'success')
   } catch (e) {
     toast('Error saving budget', 'error')
   }
@@ -1259,10 +1331,36 @@ async function loadBudgetProgress() {
       headers: authHeaders()
     })
     const data = await res.json()
-    renderBudgetProgress(data)
+
+    // Separate overall and category budgets
+    const overallBudget = data.find(b => b.categoryId === null)
+    const categoryBudgets = data.filter(b => b.categoryId !== null)
+
+    // Render overall budget status
+    if (overallBudget) {
+      renderOverallBudgetStatus(overallBudget)
+    }
+
+    renderBudgetProgress(categoryBudgets)
   } catch (e) {
     console.error('Budget progress load failed', e)
   }
+}
+
+function renderOverallBudgetStatus(budget) {
+  const container = document.getElementById('overall-budget-status')
+  if (!container) return
+
+  const pct = budget.percentage
+  const statusEmoji = budget.isOverBudget ? '🔴' : (pct >= 80 ? '🟡' : '🟢')
+
+  container.style.display = 'block'
+  document.getElementById('overall-spent').textContent = `₹${budget.spent.toFixed(2)}`
+  document.getElementById('overall-limit').textContent = `₹${budget.limit.toFixed(2)}`
+  document.getElementById('overall-status-indicator').innerHTML = `
+    <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px">${pct.toFixed(1)}%</div>
+    ${statusEmoji}
+  `
 }
 
 function renderBudgetProgress(budgets) {
@@ -1689,7 +1787,14 @@ function showEditRecurringModal(id) {
           document.getElementById('edit-rec-amount').value = expense.amount
           document.getElementById('edit-rec-currency').value = expense.currency
           document.getElementById('edit-rec-frequency').value = expense.frequency
-          document.getElementById('edit-rec-duedate').value = expense.nextDueDate.split('T')[0]
+          const dateEl = document.getElementById('edit-rec-duedate')
+          dateEl.value = expense.nextDueDate.split('T')[0]
+
+          // Auto-open calendar on click
+          dateEl.addEventListener('click', function() {
+            if (this.showPicker) this.showPicker()
+          })
+
           modal.style.display = 'flex'
         }
       })

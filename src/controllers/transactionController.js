@@ -1,5 +1,5 @@
 const prisma = require('../prisma/client')
-const { checkBudget, checkSavings } = require('../services/budgetService')
+const { checkBudget, checkOverallBudget, checkSavings } = require('../services/budgetService')
 const CSVImportService = require('../services/csvImportService')
 
 // POST /api/transactions
@@ -41,10 +41,18 @@ exports.create = async (req, res) => {
       include: { category: true }
     })
 
-    // Check budget after creating expense — non-blocking
-    if (type === 'EXPENSE' && categoryId) {
-      checkBudget(req.user.id, categoryId).catch(err =>
-        console.error('[create] budget check failed:', err.message)
+    // Check budgets after creating expense — non-blocking
+    if (type === 'EXPENSE') {
+      // Check category budget if category is set
+      if (categoryId) {
+        checkBudget(req.user.id, categoryId).catch(err =>
+          console.error('[create] category budget check failed:', err.message)
+        )
+      }
+
+      // Check overall budget
+      checkOverallBudget(req.user.id).catch(err =>
+        console.error('[create] overall budget check failed:', err.message)
       )
     }
 

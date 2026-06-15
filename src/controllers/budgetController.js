@@ -1,5 +1,44 @@
 const prisma = require('../prisma/client')
 
+// POST /api/budgets/overall - Overall monthly budget (categoryId = null)
+exports.createOverall = async (req, res) => {
+  try {
+    const { limit, month, year } = req.body
+
+    if (!limit || !month || !year) {
+      return res.status(400).json({ message: 'limit, month, and year are required' })
+    }
+
+    // Upsert: update if overall budget already exists for this month/year
+    const existing = await prisma.budget.findFirst({
+      where: { userId: req.user.id, categoryId: null, month: Number(month), year: Number(year) }
+    })
+
+    let budget
+    if (existing) {
+      budget = await prisma.budget.update({
+        where: { id: existing.id },
+        data: { limit: Number(limit).toFixed(2) }
+      })
+    } else {
+      budget = await prisma.budget.create({
+        data: {
+          limit: Number(limit).toFixed(2),
+          month: Number(month),
+          year: Number(year),
+          categoryId: null,
+          userId: req.user.id
+        }
+      })
+    }
+
+    res.status(201).json(budget)
+  } catch (err) {
+    console.error('[Budget.createOverall]', err)
+    res.status(500).json({ message: err.message })
+  }
+}
+
 // POST /api/budgets
 exports.create = async (req, res) => {
   try {

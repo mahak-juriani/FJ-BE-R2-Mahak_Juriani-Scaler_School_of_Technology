@@ -1,7 +1,7 @@
 const prisma = require('../prisma/client')
 
 const CATEGORIZATION_RULES = {
-  'Food & Dining': ['food', 'restaurant', 'cafe', 'pizza', 'burger', 'lunch', 'dinner', 'breakfast', 'grocery', 'supermarket', 'walmart', 'carrefour', 'swiggy', 'zomato', 'ubereats'],
+  'Food & Dining': ['food', 'restaurant', 'cafe', 'pizza', 'burger', 'lunch', 'dinner', 'breakfast', 'grocery', 'supermarket', 'walmart', 'carrefour', 'swiggy', 'zomato', 'ubereats', 'blinkit'],
   'Transportation': ['taxi', 'uber', 'ola', 'cab', 'auto', 'bus', 'train', 'flight', 'railway', 'airways', 'meru', 'commute', 'transport'],
   'Shopping': ['mall', 'shop', 'store', 'amazon', 'flipkart', 'myntra', 'cloth', 'shoe', 'apparel', 'retail', 'purchase', 'buy'],
   'Entertainment': ['movie', 'cinema', 'theatre', 'ticket', 'concert', 'gaming', 'spotify', 'netflix', 'game', 'play'],
@@ -26,7 +26,7 @@ function parseCSV(csvContent) {
     headers.forEach((header, idx) => {
       row[header] = values[idx] ? values[idx].trim() : ''
     })
-    if (Object.values(row).some(v => v)) { // Skip empty rows
+    if (Object.values(row).some(v => v)) { 
       rows.push(row)
     }
   }
@@ -35,17 +35,61 @@ function parseCSV(csvContent) {
 }
 
 function autoCategorize(description) {
-  if (!description) return null
-  const lowerDesc = description.toLowerCase()
 
-  for (const [category, keywords] of Object.entries(CATEGORIZATION_RULES)) {
-    if (keywords.some(keyword => lowerDesc.includes(keyword))) {
-      return category
+  if (!description)
+    return null
+
+  const words =
+
+    description
+      .toLowerCase()
+      .replace(/[^\w\s]/g, '')
+
+      .split(/\s+/)
+
+  for (
+
+    const [
+      category,
+      keywords
+
+    ]
+
+    of Object.entries(
+      CATEGORIZATION_RULES
+    )
+
+  ) {
+
+    for (
+
+      const keyword
+
+      of keywords
+
+    ) {
+
+      if (
+
+        words.includes(
+
+          keyword.toLowerCase()
+
+        )
+
+      ) {
+
+        return category
+
+      }
+
     }
-  }
-  return null
-}
 
+  }
+
+  return null
+
+}
 async function isDuplicate(userId, amount, date, description) {
   try {
     const amountStr = String(amount || 0)
