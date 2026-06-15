@@ -15,13 +15,17 @@ exports.list = async (req, res) => {
   }
 }
 
-// Create recurring expense
+// Create recurring expense/income
 exports.create = async (req, res) => {
   try {
-    const { name, amount, currency, frequency, categoryId, nextDueDate } = req.body
+    const { name, amount, currency, frequency, categoryId, nextDueDate, type } = req.body
 
-    if (!name || !amount || !frequency) {
-      return res.status(400).json({ message: 'name, amount, and frequency are required' })
+    if (!name || !amount || !frequency || !type) {
+      return res.status(400).json({ message: 'name, amount, frequency, and type are required' })
+    }
+
+    if (type !== 'INCOME' && type !== 'EXPENSE') {
+      return res.status(400).json({ message: 'type must be INCOME or EXPENSE' })
     }
 
     // Validate category if provided
@@ -37,6 +41,7 @@ exports.create = async (req, res) => {
         name,
         amount: Number(amount).toFixed(2),
         currency: currency || 'INR',
+        type,
         frequency,
         nextDueDate: nextDueDate ? new Date(nextDueDate) : new Date(),
         categoryId: categoryId || null,
@@ -52,16 +57,21 @@ exports.create = async (req, res) => {
   }
 }
 
-// Update recurring expense
+// Update recurring expense/income
 exports.update = async (req, res) => {
   try {
     const { id } = req.params
-    const { name, amount, currency, frequency, categoryId, isActive, nextDueDate } = req.body
+    const { name, amount, currency, frequency, categoryId, isActive, nextDueDate, type } = req.body
 
     // Verify ownership
     const existing = await prisma.recurringExpense.findUnique({ where: { id } })
     if (!existing || existing.userId !== req.user.id) {
       return res.status(404).json({ message: 'Recurring expense not found' })
+    }
+
+    // Validate type if provided
+    if (type && type !== 'INCOME' && type !== 'EXPENSE') {
+      return res.status(400).json({ message: 'type must be INCOME or EXPENSE' })
     }
 
     // Validate category if provided
@@ -78,6 +88,7 @@ exports.update = async (req, res) => {
         ...(name && { name }),
         ...(amount !== undefined && { amount: Number(amount).toFixed(2) }),
         ...(currency && { currency }),
+        ...(type && { type }),
         ...(frequency && { frequency }),
         ...(categoryId !== undefined && { categoryId: categoryId || null }),
         ...(isActive !== undefined && { isActive }),

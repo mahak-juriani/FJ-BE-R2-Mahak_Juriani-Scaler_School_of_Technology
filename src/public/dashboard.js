@@ -85,7 +85,15 @@ window.addEventListener('DOMContentLoaded', () => {
   populateMonthFilter()
   loadTransactions()
   loadBudgetProgress()
-  loadRecurringExpenses()
+  loadRecurringTransactions()
+
+  // Initialize recurring type selector
+  const recDueDateEl = document.getElementById('rec-duedate')
+  if (recDueDateEl) {
+    recDueDateEl.addEventListener('click', function() {
+      if (this.showPicker) this.showPicker()
+    })
+  }
 })
 
 // ─── Auth ────────────────────────────────────────────────────
@@ -108,7 +116,7 @@ function showSection(name) {
   // Lazy-load data when switching sections
   if (name === 'budgets') loadBudgetProgress()
   if (name === 'categories') loadCategories()
-  if (name === 'recurring') loadRecurringExpenses()
+  if (name === 'recurring') loadRecurringTransactions()
   if (name === 'overview') { loadSummary(); loadTransactions(); }
 }
 
@@ -218,9 +226,24 @@ async function loadSummary() {
     document.getElementById('total-expense').textContent = formatAmount(data.totalExpense, currency)
     document.getElementById('total-savings').textContent = formatAmount(data.totalSavings, currency)
 
-    // Update charts
-    updateOverviewChart(data.monthlyTrend)
-    updateCategoryChart(data.expenseByCategory)
+    // Show empty state for new users with no transactions
+    const emptyStateCards = document.getElementById('empty-state-cards')
+    const chartCard = document.querySelector('.panel-grid .card:first-child')
+    const recentTxCard = document.querySelector('#overview-tx-body')?.closest('.card')
+
+    if (data.totalIncome === 0 && data.totalExpense === 0 && emptyStateCards) {
+      emptyStateCards.style.display = 'block'
+      if (chartCard) chartCard.style.display = 'none'
+      if (recentTxCard) recentTxCard.style.display = 'none'
+    } else {
+      if (emptyStateCards) emptyStateCards.style.display = 'none'
+      if (chartCard) chartCard.style.display = 'block'
+      if (recentTxCard) recentTxCard.style.display = 'block'
+
+      // Update charts only if there's data
+      updateOverviewChart(data.monthlyTrend)
+      updateCategoryChart(data.expenseByCategory)
+    }
   } catch (e) {
     console.error('Summary load failed', e)
   }
@@ -1278,7 +1301,9 @@ async function saveOverallBudget() {
   const month = document.getElementById('overall-budget-month').value
   const year = document.getElementById('overall-budget-year').value
 
-  if (!limit || Number(limit) <= 0) { toast('Please enter a valid budget limit', 'error'); return }
+  if (!limit) { toast('Please enter a budget limit', 'error'); return }
+  if (Number(limit) < 0) { toast('Budget limit cannot be negative', 'error'); return }
+  if (Number(limit) === 0) { toast('Budget limit must be greater than 0', 'error'); return }
 
   try {
     const res = await fetch(`${API}/api/budgets/overall`, {
@@ -1304,7 +1329,9 @@ async function saveBudget() {
   const year = document.getElementById('budget-year').value
 
   if (!categoryId) { toast('Please select a category', 'error'); return }
-  if (!limit || Number(limit) <= 0) { toast('Please enter a valid limit', 'error'); return }
+  if (!limit) { toast('Please enter a budget limit', 'error'); return }
+  if (Number(limit) < 0) { toast('Budget limit cannot be negative', 'error'); return }
+  if (Number(limit) === 0) { toast('Budget limit must be greater than 0', 'error'); return }
 
   try {
     const res = await fetch(`${API}/api/budgets`, {
@@ -1693,54 +1720,73 @@ function downloadReportCSV() {
 }
 
 // ─── Recurring Expenses ─────────────────────────────────────────
-async function loadRecurringExpenses() {
+async function loadRecurringTransactions() {
   try {
     const res = await fetch(`${API}/api/recurring-expenses`, { headers: authHeaders() })
     const data = await res.json()
-    renderRecurringExpensesList(data)
+    renderRecurringTransactionsList(data)
   } catch (e) {
-    console.error('Failed to load recurring expenses', e)
+    console.error('Failed to load recurring transactions', e)
   }
 }
 
-function renderRecurringExpensesList(expenses) {
+function renderRecurringTransactionsList(transactions) {
   const list = document.getElementById('rec-list')
-  if (!expenses.length) {
-    list.innerHTML = '<div class="empty-state"><div class="empty-icon">🔄</div>No recurring expenses yet.</div>'
+  if (!transactions.length) {
+    list.innerHTML = '<div class="empty-state"><div class="empty-icon">🔄</div>No recurring transactions yet.</div>'
     return
   }
 
-  list.innerHTML = expenses.map(exp => {
-    const next = new Date(exp.nextDueDate).toLocaleDateString('en-IN')
-    const sym = currencySymbol(exp.currency)
+  list.innerHTML = transactions.map(tx => {
+    const next = new Date(tx.nextDueDate).toLocaleDateString('en-IN')
+    const sym = currencySymbol(tx.currency)
+    const typeIcon = tx.type === 'INCOME' ? '📥' : '📤'
+    const typeLabel = tx.type === 'INCOME' ? 'Income' : 'Expense'
     return `
       <div class="budget-item">
         <div class="budget-header">
-          <span class="budget-name">${exp.name} ${exp.category?.name ? `(${exp.category.name})` : ''}</span>
-          <span style="font-size:12px;color:var(--text-muted)">${exp.frequency}</span>
+          <span class="budget-name">${typeIcon} ${tx.name} ${tx.category?.name ? `(${tx.category.name})` : ''}</span>
+          <span style="font-size:12px;color:var(--text-muted)">${tx.frequency}</span>
         </div>
         <div class="budget-amounts mt-4">
-          Amount: <strong>${sym}${Number(exp.amount).toFixed(2)}</strong>
+          <span style="font-size:12px;color:var(--text-muted)">${typeLabel}</span> <strong>${sym}${Number(tx.amount).toFixed(2)}</strong>
           <span style="float:right">Due: ${next}</span>
         </div>
         <div style="margin-top:8px">
-          <button class="btn-secondary btn-sm" onclick="showEditRecurringModal('${exp.id}')">Edit</button>
-          <button class="btn-danger btn-sm" style="margin-left:4px" onclick="deleteRecurringExpense('${exp.id}')">Delete</button>
+          <button class="btn-secondary btn-sm" onclick="showEditRecurringModal('${tx.id}')">Edit</button>
+          <button class="btn-danger btn-sm" style="margin-left:4px" onclick="deleteRecurringTransaction('${tx.id}')">Delete</button>
         </div>
       </div>`
   }).join('')
 }
 
-async function addRecurringExpense() {
+function onRecTypeChange() {
+  const type = document.getElementById('rec-type').value
+  const categoryGroup = document.getElementById('rec-category-group')
+  if (type === 'INCOME') {
+    categoryGroup.style.display = 'none'
+    document.getElementById('rec-category').value = ''
+  } else {
+    categoryGroup.style.display = 'block'
+  }
+}
+
+async function addRecurringTransaction() {
   const name = document.getElementById('rec-name').value.trim()
   const amount = document.getElementById('rec-amount').value
   const currency = document.getElementById('rec-currency').value
   const frequency = document.getElementById('rec-frequency').value
+  const type = document.getElementById('rec-type').value
   const categoryId = document.getElementById('rec-category').value || null
   const nextDueDate = document.getElementById('rec-duedate').value
 
-  if (!name || !amount || !frequency || !nextDueDate) {
+  if (!name || !amount || !frequency || !nextDueDate || !type) {
     toast('Please fill all required fields', 'error')
+    return
+  }
+
+  if (Number(amount) <= 0) {
+    toast('Amount must be greater than 0', 'error')
     return
   }
 
@@ -1753,6 +1799,7 @@ async function addRecurringExpense() {
         amount: Number(amount),
         currency,
         frequency,
+        type,
         categoryId,
         nextDueDate
       })
@@ -1764,11 +1811,13 @@ async function addRecurringExpense() {
     document.getElementById('rec-amount').value = ''
     document.getElementById('rec-duedate').value = ''
     document.getElementById('rec-category').value = ''
+    document.getElementById('rec-type').value = 'EXPENSE'
+    onRecTypeChange()
 
-    await loadRecurringExpenses()
-    toast('Recurring expense added!', 'success')
+    await loadRecurringTransactions()
+    toast('Recurring transaction added!', 'success')
   } catch (e) {
-    toast('Error adding recurring expense', 'error')
+    toast('Error adding recurring transaction', 'error')
   }
 }
 
@@ -1820,6 +1869,11 @@ async function saveRecurringExpenseEdit() {
     return
   }
 
+  if (Number(amount) <= 0) {
+    toast('Amount must be greater than 0', 'error')
+    return
+  }
+
   try {
     const res = await fetch(`${API}/api/recurring-expenses/${id}`, {
       method: 'PATCH',
@@ -1840,10 +1894,10 @@ async function saveRecurringExpenseEdit() {
     }
 
     closeEditRecurringModal()
-    await loadRecurringExpenses()
-    toast('Recurring expense updated ✓', 'success')
+    await loadRecurringTransactions()
+    toast('Recurring transaction updated ✓', 'success')
   } catch (e) {
-    toast('Error updating recurring expense', 'error')
+    toast('Error updating recurring transaction', 'error')
   }
 }
 
@@ -1863,17 +1917,17 @@ function deleteRecurringExpenseFromModal() {
           return
         }
 
-        await loadRecurringExpenses()
-        toast('Recurring expense deleted ✓', 'success')
+        await loadRecurringTransactions()
+        toast('Recurring transaction deleted ✓', 'success')
       } catch (e) {
         toast('Error deleting', 'error')
       }
     },
-    'Delete this recurring expense? This action cannot be undone.'
+    'Delete this recurring transaction? This action cannot be undone.'
   )
 }
 
-function deleteRecurringExpense(id) {
+function deleteRecurringTransaction(id) {
   showDeleteConfirmModal(
     async () => {
       try {
@@ -1882,12 +1936,12 @@ function deleteRecurringExpense(id) {
           headers: authHeaders()
         })
         if (!res.ok) { toast('Failed to delete', 'error'); return }
-        await loadRecurringExpenses()
-        toast('Recurring expense deleted ✓', 'success')
+        await loadRecurringTransactions()
+        toast('Recurring transaction deleted ✓', 'success')
       } catch (e) {
         toast('Error deleting', 'error')
       }
     },
-    'Delete this recurring expense? This action cannot be undone.'
+    'Delete this recurring transaction? This action cannot be undone.'
   )
 }
