@@ -471,109 +471,48 @@ function onTxTypeChange() {
   populateCategoryDropdowns()
 }
 
-function onDescriptionChange() {
-  const description = document.getElementById('tx-description').value.toLowerCase().trim()
+let descriptionTimeout = null
+
+async function onDescriptionChange() {
+  clearTimeout(descriptionTimeout)
+  const description = document.getElementById('tx-description').value.trim()
   const categorySelect = document.getElementById('tx-category')
   const typeSelect = document.getElementById('tx-type')
 
-  if (!description || !categorySelect) return
+  if (!description || description.length < 3) return
 
-  // Keyword map with type (INCOME or EXPENSE)
-  const keywordMap = {
-    // EXPENSE - Food & Dining
-    'swiggy': { category: 'Food & Dining', type: 'EXPENSE' },
-    'zomato': { category: 'Food & Dining', type: 'EXPENSE' },
-    'ubereats': { category: 'Food & Dining', type: 'EXPENSE' },
-    'cafe': { category: 'Food & Dining', type: 'EXPENSE' },
-    'coffee': { category: 'Food & Dining', type: 'EXPENSE' },
-    'restaurant': { category: 'Food & Dining', type: 'EXPENSE' },
-    'pizza': { category: 'Food & Dining', type: 'EXPENSE' },
-    'burger': { category: 'Food & Dining', type: 'EXPENSE' },
-    'dinner': { category: 'Food & Dining', type: 'EXPENSE' },
-    'lunch': { category: 'Food & Dining', type: 'EXPENSE' },
-    'breakfast': { category: 'Food & Dining', type: 'EXPENSE' },
-    'food': { category: 'Food & Dining', type: 'EXPENSE' },
+  // Debounce AI call
+  descriptionTimeout = setTimeout(async () => {
+    try {
+      const res = await fetch(`${API}/api/ai/detect-category-and-type`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ description })
+      })
 
-    // EXPENSE - Transportation
-    'uber': { category: 'Transportation', type: 'EXPENSE' },
-    'ola': { category: 'Transportation', type: 'EXPENSE' },
-    'taxi': { category: 'Transportation', type: 'EXPENSE' },
-    'bus': { category: 'Transportation', type: 'EXPENSE' },
-    'train': { category: 'Transportation', type: 'EXPENSE' },
-    'flight': { category: 'Transportation', type: 'EXPENSE' },
+      const data = await res.json()
+      if (!res.ok) return
 
-    // EXPENSE - Entertainment
-    'netflix': { category: 'Entertainment', type: 'EXPENSE' },
-    'spotify': { category: 'Entertainment', type: 'EXPENSE' },
-    'movie': { category: 'Entertainment', type: 'EXPENSE' },
-    'cinema': { category: 'Entertainment', type: 'EXPENSE' },
-    'game': { category: 'Entertainment', type: 'EXPENSE' },
-
-    // EXPENSE - Shopping
-    'amazon': { category: 'Shopping', type: 'EXPENSE' },
-    'flipkart': { category: 'Shopping', type: 'EXPENSE' },
-    'blinkit': { category: 'Shopping', type: 'EXPENSE' },
-    'mall': { category: 'Shopping', type: 'EXPENSE' },
-    'shop': { category: 'Shopping', type: 'EXPENSE' },
-
-    // EXPENSE - Utilities
-    'electricity': { category: 'Utilities', type: 'EXPENSE' },
-    'water': { category: 'Utilities', type: 'EXPENSE' },
-    'gas': { category: 'Utilities', type: 'EXPENSE' },
-    'bill': { category: 'Utilities', type: 'EXPENSE' },
-    'internet': { category: 'Utilities', type: 'EXPENSE' },
-    'phone': { category: 'Utilities', type: 'EXPENSE' },
-
-    // EXPENSE - Healthcare
-    'hospital': { category: 'Healthcare', type: 'EXPENSE' },
-    'doctor': { category: 'Healthcare', type: 'EXPENSE' },
-    'medicine': { category: 'Healthcare', type: 'EXPENSE' },
-    'pharmacy': { category: 'Healthcare', type: 'EXPENSE' },
-    'dental': { category: 'Healthcare', type: 'EXPENSE' },
-
-    // EXPENSE - Rent
-    'rent': { category: 'Rent', type: 'EXPENSE' },
-
-    // INCOME
-    'salary': { category: 'Salary', type: 'INCOME' },
-    'freelance': { category: 'Freelance', type: 'INCOME' },
-    'bonus': { category: 'Bonus', type: 'INCOME' },
-    'dividend': { category: 'Investments', type: 'INCOME' },
-    'interest': { category: 'Investments', type: 'INCOME' },
-    'gift': { category: 'Gifts', type: 'INCOME' }
-  }
-
-  // Function to match whole words only
-  const matchKeyword = (text, keyword) => {
-    const regex = new RegExp(`\\b${keyword}\\b`, 'i')
-    return regex.test(text)
-  }
-
-  // Find matching keyword
-  let matched = false
-  for (const [keyword, data] of Object.entries(keywordMap)) {
-    if (matchKeyword(description, keyword)) {
-      const { category, type } = data
-
-      // Update type
-      if (typeSelect) {
-        typeSelect.value = type
+      // Set transaction type
+      if (data.type) {
+        typeSelect.value = data.type
         onTxTypeChange()
       }
 
-      // Update category
-      const options = categorySelect.querySelectorAll('option')
-      for (const option of options) {
-        if (option.textContent.includes(category)) {
-          categorySelect.value = option.value
-          matched = true
-          break
+      // Set category
+      if (data.category) {
+        const options = categorySelect.querySelectorAll('option')
+        for (const option of options) {
+          if (option.textContent.includes(data.category.name)) {
+            categorySelect.value = option.value
+            break
+          }
         }
       }
-
-      if (matched) break
+    } catch (e) {
+      console.log('AI detection skipped - API unavailable')
     }
-  }
+  }, 1000)
 }
 
 function goToAddIncome() {
@@ -960,8 +899,22 @@ async function importCSV() {
   }
 
   const btn = document.getElementById('btn-import-csv')
+  const progressContainer = document.getElementById('import-progress-container')
+  const progressBar = document.getElementById('import-progress-bar')
+  const progressText = progressContainer.querySelector('div:nth-of-type(1)')
+
   btn.disabled = true
   btn.textContent = 'Importing...'
+  progressContainer.style.display = 'block'
+  progressBar.style.width = '0%'
+
+  // Simulate progress updates during import
+  let progressInterval = setInterval(() => {
+    const currentWidth = parseFloat(progressBar.style.width) || 0
+    if (currentWidth < 85) {
+      progressBar.style.width = (currentWidth + Math.random() * 10) + '%'
+    }
+  }, 300)
 
   try {
     const formData = new FormData()
@@ -970,15 +923,25 @@ async function importCSV() {
     const res = await fetch(`${API}/api/transactions/import-csv`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
-      body: formData
+      body: formData,
+      timeout: 300000 // 5 minute timeout for large imports
     })
 
     const data = await res.json()
 
+    clearInterval(progressInterval)
+    progressBar.style.width = '100%'
+
     if (!res.ok) {
+      progressText.textContent = 'Import failed ✗'
+      progressText.style.color = '#e74c3c'
       toast(data.message || 'Import failed', 'error')
+      console.error('Import error:', data)
       return
     }
+
+    progressText.textContent = 'Import complete! ✓'
+    progressText.style.color = '#27ae60'
 
     // Show summary
     const summary = document.getElementById('import-summary')
@@ -1006,13 +969,23 @@ async function importCSV() {
     await loadTransactions()
     await loadSummary()
 
-    toast(`Successfully imported ${data.summary.imported} transactions!`, 'success')
+    toast(`✓ Successfully imported ${data.summary.imported} transactions!`, 'success')
   } catch (e) {
-    toast('Error importing CSV', 'error')
-    console.error(e)
+    clearInterval(progressInterval)
+    progressText.textContent = 'Import failed'
+    progressText.style.color = '#e74c3c'
+    toast(`Error importing CSV: ${e.message}`, 'error')
+    console.error('Import error:', e)
   } finally {
+    clearInterval(progressInterval)
     btn.disabled = false
     btn.textContent = 'Import Transactions'
+    setTimeout(() => {
+      progressContainer.style.display = 'none'
+      progressBar.style.width = '0%'
+      progressText.textContent = 'Processing transactions...'
+      progressText.style.color = ''
+    }, 2000)
   }
 }
 
@@ -1944,4 +1917,211 @@ function deleteRecurringTransaction(id) {
     },
     'Delete this recurring transaction? This action cannot be undone.'
   )
+}
+
+// ─── AI Budget Recommendations ───────────────────────────
+async function loadBudgetRecommendations() {
+  const btn = document.querySelector('button[onclick="loadBudgetRecommendations()"]')
+  const loading = document.getElementById('budget-rec-loading')
+  const list = document.getElementById('budget-rec-list')
+
+  if (!btn || !loading || !list) return
+
+  btn.style.display = 'none'
+  loading.style.display = 'block'
+  list.style.display = 'none'
+
+  try {
+    const res = await fetch(`${API}/api/ai/budget-recommendations`, {
+      headers: authHeaders()
+    })
+
+    const data = await res.json()
+
+    if (!res.ok) {
+      toast(data.message || 'Failed to generate recommendations', 'error')
+      return
+    }
+
+    // Display recommendations
+    if (data.recommendations && data.recommendations.length > 0) {
+      let html = '<div style="display:grid;gap:12px">'
+      data.recommendations.forEach(rec => {
+        html += `
+          <div style="background:var(--surface2);padding:16px;border-radius:8px;border-left:4px solid var(--primary)">
+            <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
+              <strong>${rec.category}</strong>
+              <span style="font-size:18px;font-weight:bold;color:var(--primary)">₹${Number(rec.suggestedBudget).toLocaleString('en-IN', {maximumFractionDigits: 0})}</span>
+            </div>
+            <p style="margin:0;font-size:13px;color:var(--text-muted)">${rec.reason}</p>
+            <button class="btn-primary btn-sm" style="margin-top:8px;width:100%" onclick="applyAndSaveBudgetRecommendation('${rec.category}', ${rec.suggestedBudget})">✓ Apply & Save</button>
+          </div>
+        `
+      })
+      html += '</div>'
+      if (data.insight) {
+        html += `<div style="margin-top:16px;padding:12px;background:var(--surface2);border-radius:8px;font-size:13px"><strong>Insight:</strong> ${data.insight}</div>`
+      }
+      list.innerHTML = html
+    } else {
+      list.innerHTML = '<div class="empty-state">No recommendations available. Add more transactions for better insights.</div>'
+    }
+
+    list.style.display = 'block'
+  } catch (e) {
+    toast('Error loading recommendations', 'error')
+    console.error(e)
+  } finally {
+    loading.style.display = 'none'
+    btn.style.display = 'block'
+  }
+}
+
+function applyBudgetRecommendation(categoryName, suggestedBudget) {
+  const category = allCategories.find(c => c.name === categoryName)
+  if (!category) {
+    toast('Category not found', 'error')
+    return
+  }
+
+  const now = new Date()
+  document.getElementById('budget-category').value = category.id
+  document.getElementById('budget-month').value = now.getMonth() + 1
+  document.getElementById('budget-year').value = now.getFullYear()
+  document.getElementById('budget-limit').value = suggestedBudget.toFixed(2)
+  toast('Recommendation applied. Click "Set Category Budget" to save.', 'success')
+  document.getElementById('budget-limit').focus()
+}
+
+async function applyAndSaveBudgetRecommendation(categoryName, suggestedBudget) {
+  const category = allCategories.find(c => c.name === categoryName)
+  if (!category) {
+    toast('Category not found', 'error')
+    return
+  }
+
+  const now = new Date()
+  const month = now.getMonth() + 1
+  const year = now.getFullYear()
+
+  try {
+    const res = await fetch(`${API}/api/budgets`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({
+        categoryId: category.id,
+        limit: suggestedBudget.toFixed(2),
+        month: month,
+        year: year
+      })
+    })
+
+    const data = await res.json()
+
+    if (!res.ok) {
+      toast(data.message || 'Failed to save budget', 'error')
+      return
+    }
+
+    toast(`✓ Budget of ₹${suggestedBudget.toLocaleString('en-IN', {maximumFractionDigits: 0})} applied for ${categoryName}!`, 'success')
+    await loadBudgetProgress()
+  } catch (e) {
+    toast('Error saving budget', 'error')
+    console.error(e)
+  }
+}
+
+// ─── AI Financial Insights ──────────────────────────────
+async function loadFinancialInsights() {
+  const btn = document.querySelector('button[onclick="loadFinancialInsights()"]')
+  const loading = document.getElementById('insights-loading')
+  const content = document.getElementById('insights-content')
+
+  if (!btn || !loading || !content) return
+
+  btn.style.display = 'none'
+  loading.style.display = 'block'
+  content.style.display = 'none'
+
+  try {
+    const res = await fetch(`${API}/api/ai/financial-insights`, {
+      headers: authHeaders()
+    })
+
+    const data = await res.json()
+
+    if (!res.ok) {
+      toast(data.message || 'Failed to generate insights', 'error')
+      return
+    }
+
+    // Display financial data
+    const insightsData = document.getElementById('insights-data')
+    const insightsText = document.getElementById('insights-text')
+
+    if (data.financialData) {
+      const fd = data.financialData.currentMonth
+      const lm = data.financialData.lastMonth
+      const topExpenses = data.financialData.topExpenseCategories || []
+
+      let dataHtml = `
+        <div style="margin-bottom:20px">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:20px">
+            <div style="background:linear-gradient(135deg, #667eea 0%, #764ba2 100%);color:white;padding:16px;border-radius:8px">
+              <div style="font-size:12px;opacity:0.9;margin-bottom:8px">💰 INCOME</div>
+              <div style="font-size:24px;font-weight:700">₹${fd.income.toLocaleString('en-IN', {maximumFractionDigits: 0})}</div>
+            </div>
+            <div style="background:linear-gradient(135deg, #f093fb 0%, #f5576c 100%);color:white;padding:16px;border-radius:8px">
+              <div style="font-size:12px;opacity:0.9;margin-bottom:8px">💸 EXPENSES</div>
+              <div style="font-size:24px;font-weight:700">₹${fd.expenses.toLocaleString('en-IN', {maximumFractionDigits: 0})}</div>
+            </div>
+            <div style="background:linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);color:white;padding:16px;border-radius:8px">
+              <div style="font-size:12px;opacity:0.9;margin-bottom:8px">🏦 SAVINGS</div>
+              <div style="font-size:24px;font-weight:700">₹${fd.savings.toLocaleString('en-IN', {maximumFractionDigits: 0})}</div>
+            </div>
+            <div style="background:linear-gradient(135deg, #fa709a 0%, #fee140 100%);color:white;padding:16px;border-radius:8px">
+              <div style="font-size:12px;opacity:0.9;margin-bottom:8px">📈 SAVINGS RATE</div>
+              <div style="font-size:24px;font-weight:700">${fd.savingsRate}</div>
+            </div>
+          </div>
+
+          ${lm ? `<div style="margin-top:16px;padding:12px;background:var(--surface2);border-radius:8px;border-left:4px solid var(--primary);font-size:13px">
+            <strong>📊 Last Month Comparison:</strong> Income ₹${lm.income.toLocaleString('en-IN', {maximumFractionDigits: 0})} | Expenses ₹${lm.expenses.toLocaleString('en-IN', {maximumFractionDigits: 0})} | Rate ${lm.savingsRate}
+          </div>` : ''}
+
+          ${topExpenses.length > 0 ? `<div style="margin-top:16px">
+            <strong style="display:block;margin-bottom:12px;font-size:14px">Top Expense Categories:</strong>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">
+              ${topExpenses.map(exp => `
+                <div style="background:var(--surface2);padding:12px;border-radius:6px;text-align:center;border-left:3px solid var(--primary)">
+                  <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px">${exp.name}</div>
+                  <div style="font-weight:600;color:var(--primary)">₹${exp.amount.toLocaleString('en-IN', {maximumFractionDigits: 0})}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>` : ''}
+        </div>
+      `
+      insightsData.innerHTML = dataHtml
+    }
+
+    if (data.insights) {
+      let formattedText = data.insights
+        .replace(/^### (.*?)$/gm, '<h4 style="margin:16px 0 8px 0;font-size:15px;font-weight:600;color:var(--primary)">$1</h4>')
+        .replace(/^## (.*?)$/gm, '<h3 style="margin:20px 0 12px 0;font-size:16px;font-weight:700">$1</h3>')
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/^\- (.*?)$/gm, '<div style="margin:8px 0;padding-left:20px;position:relative"><span style="position:absolute;left:0">•</span>$1</div>')
+        .replace(/\n\n/g, '</div><div style="margin-top:12px">')
+
+      insightsText.innerHTML = `<div style="line-height:1.8;color:var(--text-primary)">` + formattedText + `</div>`
+    }
+
+    content.style.display = 'block'
+  } catch (e) {
+    toast('Error loading financial insights', 'error')
+    console.error(e)
+  } finally {
+    loading.style.display = 'none'
+    btn.style.display = 'block'
+  }
 }

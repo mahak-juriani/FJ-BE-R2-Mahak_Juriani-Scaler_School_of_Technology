@@ -1,15 +1,5 @@
 const prisma = require('../prisma/client')
-
-const CATEGORIZATION_RULES = {
-  'Food & Dining': ['food', 'restaurant', 'cafe', 'pizza', 'burger', 'lunch', 'dinner', 'breakfast', 'grocery', 'supermarket', 'walmart', 'carrefour', 'swiggy', 'zomato', 'ubereats', 'blinkit'],
-  'Transportation': ['taxi', 'uber', 'ola', 'cab', 'auto', 'bus', 'train', 'flight', 'railway', 'airways', 'meru', 'commute', 'transport'],
-  'Shopping': ['mall', 'shop', 'store', 'amazon', 'flipkart', 'myntra', 'cloth', 'shoe', 'apparel', 'retail', 'purchase', 'buy'],
-  'Entertainment': ['movie', 'cinema', 'theatre', 'ticket', 'concert', 'gaming', 'spotify', 'netflix', 'game', 'play'],
-  'Utilities': ['electric', 'water', 'gas', 'bill', 'internet', 'phone', 'broadband', 'utility', 'power'],
-  'Healthcare': ['hospital', 'doctor', 'medicine', 'pharmacy', 'health', 'medical', 'clinic', 'dental'],
-  'Insurance': ['insurance', 'premium', 'policy'],
-  'Rent': ['rent', 'landlord', 'apartment', 'flat', 'house', 'lease']
-}
+const groqService = require('./groqService')
 
 function parseCSV(csvContent) {
   const lines = csvContent.trim().split('\n').filter(line => line.trim())
@@ -34,61 +24,57 @@ function parseCSV(csvContent) {
   return rows
 }
 
-function autoCategorize(description) {
-
-  if (!description)
-    return null
-
-  const words =
-
-    description
-      .toLowerCase()
-      .replace(/[^\w\s]/g, '')
-
-      .split(/\s+/)
-
-  for (
-
-    const [
-      category,
-      keywords
-
-    ]
-
-    of Object.entries(
-      CATEGORIZATION_RULES
-    )
-
-  ) {
-
-    for (
-
-      const keyword
-
-      of keywords
-
-    ) {
-
-      if (
-
-        words.includes(
-
-          keyword.toLowerCase()
-
-        )
-
-      ) {
-
-        return category
-
-      }
-
+async function detectCategoryAndTypeAI(userId, description, categoryCache = null) {
+  try {
+    if (!description || description.trim().length === 0) {
+      return { type: 'EXPENSE', category: null }
     }
 
+    let expenseCategories, incomeCategories
+
+    // Use cache if provided
+    if (categoryCache) {
+      expenseCategories = categoryCache.expenses
+      incomeCategories = categoryCache.incomes
+    } else {
+      // Fetch user's categories
+      expenseCategories = await prisma.category.findMany({
+        where: { userId, type: 'EXPENSE' }
+      })
+      incomeCategories = await prisma.category.findMany({
+        where: { userId, type: 'INCOME' }
+      })
+    }
+
+    if (expenseCategories.length === 0 && incomeCategories.length === 0) {
+      return { type: 'EXPENSE', category: null }
+    }
+
+    // Add timeout to AI call (10 seconds for larger imports)
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('AI detection timeout')), 10000)
+    )
+
+    // Use AI to detect category and type
+    const result = await Promise.race([
+      groqService.detectCategoryAndType(description, expenseCategories, incomeCategories),
+      timeoutPromise
+    ])
+
+    if (result) {
+      return {
+        type: result.type,
+        category: result.category
+      }
+    }
+
+    // Fallback if AI doesn't return a result
+    return { type: 'EXPENSE', category: null }
+  } catch (err) {
+    console.error('[detectCategoryAndTypeAI] Error:', err.message)
+    // If AI fails, return default EXPENSE with no category
+    return { type: 'EXPENSE', category: null }
   }
-
-  return null
-
 }
 async function isDuplicate(userId, amount, date, description) {
   try {
@@ -147,6 +133,16 @@ async function importTransactions(userId, csvRows) {
     transactions: []
   }
 
+  // Cache categories to avoid repeated fetches
+  const categoryCache = {
+    expenses: await prisma.category.findMany({
+      where: { userId, type: 'EXPENSE' }
+    }),
+    incomes: await prisma.category.findMany({
+      where: { userId, type: 'INCOME' }
+    })
+  }
+
   for (let i = 0; i < csvRows.length; i++) {
     try {
       const row = csvRows[i]
@@ -191,8 +187,6 @@ async function importTransactions(userId, csvRows) {
         continue
       }
 
-      // Determine transaction type based on amount sign
-      const transactionType = amount > 0 ? 'INCOME' : 'EXPENSE'
       const absAmount = Math.abs(amount)
 
       // Check for duplicates
@@ -202,15 +196,13 @@ async function importTransactions(userId, csvRows) {
         continue
       }
 
-      // Auto-categorize (only for expenses)
-      const categoryName = transactionType === 'EXPENSE' ? autoCategorize(description) : null
+      // AI-based detection of transaction type and category
+      const aiResult = await detectCategoryAndTypeAI(userId, description, categoryCache)
+      const transactionType = aiResult.type || 'EXPENSE'
       let categoryId = null
 
-      if (categoryName) {
-        const category = await getOrCreateCategory(userId, categoryName, 'EXPENSE')
-        if (category) {
-          categoryId = category.id
-        }
+      if (aiResult.category) {
+        categoryId = aiResult.category.id
       }
 
       // Create transaction
@@ -244,7 +236,7 @@ async function importTransactions(userId, csvRows) {
 
 module.exports = {
   parseCSV,
-  autoCategorize,
+  detectCategoryAndTypeAI,
   isDuplicate,
   getOrCreateCategory,
   importTransactions

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Finance Tracker — Dashboard</title>
   <meta name="description" content="Your personal finance dashboard — track income, expenses, budgets and generate reports." />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='75' font-size='75'>💰</text></svg>" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='75' font-size='75'>Total</text></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/style.css" />
@@ -19,34 +19,34 @@
   <!-- Sidebar -->
   <aside class="sidebar">
     <div class="sidebar-logo">
-      <span class="logo-icon">💰</span>
+      <span class="logo-icon">PFT</span>
       <span>Finance Tracker</span>
     </div>
 
     <nav>
       <button class="nav-item active" onclick="showSection('overview')" id="nav-overview">
-        <span class="nav-icon">📊</span> Overview
+        Overview
       </button>
       <button class="nav-item" onclick="showSection('transactions')" id="nav-transactions">
-        <span class="nav-icon">💳</span> Transactions
+        Transactions
       </button>
       <button class="nav-item" onclick="showSection('recurring')" id="nav-recurring">
-        <span class="nav-icon">🔄</span> Recurring
+        Recurring
       </button>
       <button class="nav-item" onclick="showSection('budgets')" id="nav-budgets">
-        <span class="nav-icon">🎯</span> Budgets
+        Budgets
       </button>
       <button class="nav-item" onclick="showSection('reports')" id="nav-reports">
-        <span class="nav-icon">📈</span> Reports
+        Reports
       </button>
       <button class="nav-item" onclick="showSection('categories')" id="nav-categories">
-        <span class="nav-icon">🏷️</span> Categories
+        Categories
       </button>
     </nav>
 
     <div class="sidebar-footer">
       <button class="nav-item" onclick="handleLogout()" id="btn-logout">
-        <span class="nav-icon">🚪</span> Logout
+        Logout
       </button>
     </div>
   </aside>
@@ -87,19 +87,16 @@
         <div class="stat-card income">
           <div class="stat-label">Total Income</div>
           <div class="stat-value" id="total-income">—</div>
-          <div class="stat-icon">💵</div>
-          <button class="btn-secondary btn-sm" style="margin-top:12px;width:100%" onclick="goToAddIncome()">+ Add Income</button>
+          <button class="btn-secondary btn-sm" style="margin-top:12px;width:100%" onclick="goToAddIncome()">Add Income</button>
         </div>
         <div class="stat-card expense">
           <div class="stat-label">Total Expense</div>
           <div class="stat-value" id="total-expense">—</div>
-          <div class="stat-icon">💸</div>
-          <button class="btn-secondary btn-sm" style="margin-top:12px;width:100%" onclick="goToAddExpense()">+ Add Expense</button>
+          <button class="btn-secondary btn-sm" style="margin-top:12px;width:100%" onclick="goToAddExpense()">Add Expense</button>
         </div>
         <div class="stat-card savings">
           <div class="stat-label">Net Savings</div>
           <div class="stat-value" id="total-savings">—</div>
-          <div class="stat-icon">🏦</div>
         </div>
       </div>
 
@@ -107,7 +104,7 @@
       <div id="empty-state-cards" style="display:none;margin-bottom:20px">
         <div class="panel-grid">
           <div class="card" style="background:linear-gradient(135deg, #667eea 0%, #764ba2 100%); color:white; cursor:pointer" onclick="goToAddIncome()">
-            <div style="font-size:32px;margin-bottom:12px">💰</div>
+            <div style="font-size:32px;margin-bottom:12px">Total</div>
             <strong style="display:block;margin-bottom:8px;font-size:16px">Add Your First Income</strong>
             <p style="margin:0;font-size:13px;opacity:0.9">Record your salary, freelance work, or any income source</p>
           </div>
@@ -117,12 +114,12 @@
             <p style="margin:0;font-size:13px;opacity:0.9">Add your spending on food, transport, shopping, and more</p>
           </div>
           <div class="card" style="background:linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color:white; cursor:pointer" onclick="showSection('budgets')">
-            <div style="font-size:32px;margin-bottom:12px">🎯</div>
+            <div style="font-size:32px;margin-bottom:12px">Goals</div>
             <strong style="display:block;margin-bottom:8px;font-size:16px">Set Your Budgets</strong>
             <p style="margin:0;font-size:13px;opacity:0.9">Create monthly budgets to control your spending</p>
           </div>
           <div class="card" style="background:linear-gradient(135deg, #fa709a 0%, #fee140 100%); color:white; cursor:pointer" onclick="showSection('recurring')">
-            <div style="font-size:32px;margin-bottom:12px">🔄</div>
+            <div style="font-size:32px;margin-bottom:12px">Recurring</div>
             <strong style="display:block;margin-bottom:8px;font-size:16px">Manage Recurring Items</strong>
             <p style="margin:0;font-size:13px;opacity:0.9">Add recurring income or expenses like rent and salary</p>
           </div>
@@ -149,7 +146,7 @@
           <strong>Recent Transactions</strong>
           <button class="btn-secondary btn-sm" onclick="showSection('transactions')">View All</button>
         </div>
-        <p style="font-size:12px;color:var(--text-muted);margin:-8px 0 12px 0">💡 Double-click a transaction to edit</p>
+        <p style="font-size:12px;color:var(--text-muted);margin:-8px 0 12px 0">Tip: Double-click a transaction to edit</p>
         <div class="table-wrapper">
           <table>
             <thead>
@@ -190,7 +187,7 @@
           <div class="form-group">
             <label for="tx-description">Description</label>
             <input id="tx-description" placeholder="e.g. Salary, Dinner, Rent…" oninput="onDescriptionChange()" />
-            <div style="font-size:11px;color:var(--text-muted);margin-top:4px">💡 Type to auto-detect category</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:4px">Tip: Type to auto-detect category</div>
           </div>
           <div class="form-row">
             <div class="form-group">
@@ -234,7 +231,7 @@
 
         <!-- CSV Import Card -->
         <div class="card">
-          <strong style="display:block;margin-bottom:16px">📥 Import Bank Statement</strong>
+          <strong style="display:block;margin-bottom:16px">Import Bank Statement</strong>
           <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">Upload a CSV file with your bank transactions. Auto-categorization and duplicate detection included.</p>
           <div class="form-group">
             <label for="csv-file">Select CSV File *</label>
@@ -242,6 +239,12 @@
             <div style="font-size:12px;color:var(--text-muted);margin-top:8px">Expected columns: date, amount, description (flexible naming)</div>
           </div>
           <button class="btn-primary btn-full" onclick="importCSV()" id="btn-import-csv">Import Transactions</button>
+          <div id="import-progress-container" style="display:none;margin-top:16px">
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Processing transactions...</div>
+            <div style="width:100%;height:8px;background:var(--surface2);border-radius:4px;overflow:hidden">
+              <div id="import-progress-bar" style="height:100%;background:var(--primary);width:0%;transition:width 0.3s ease"></div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -318,7 +321,7 @@
 
       <!-- Overall Budget Section -->
       <div class="card" style="margin-bottom:20px">
-        <strong style="display:block;margin-bottom:16px">💰 Overall Monthly Budget</strong>
+        <strong style="display:block;margin-bottom:16px">Overall Monthly Budget</strong>
         <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px">Set a total spending limit for all expenses this month</p>
         <div class="form-row">
           <div class="form-group">
@@ -357,7 +360,7 @@
       <!-- Category Budgets Section -->
       <div class="panel-grid">
         <div class="card">
-          <strong style="display:block;margin-bottom:16px">🏷️ Category Budget</strong>
+          <strong style="display:block;margin-bottom:16px">Category Budget</strong>
           <div class="form-group">
             <label for="budget-category">Category</label>
             <select id="budget-category">
@@ -389,12 +392,21 @@
         </div>
 
         <div class="card">
-          <strong style="display:block;margin-bottom:4px">📊 This Month's Category Progress</strong>
+          <strong style="display:block;margin-bottom:4px">This Month's Category Progress</strong>
           <p class="text-muted mb-16" id="budget-month-label"></p>
           <div id="budget-progress-list">
-            <div class="empty-state"><div class="empty-icon">🎯</div>No category budgets set yet.</div>
+            <div class="empty-state"><div class="empty-icon">Goals</div>No category budgets set yet.</div>
           </div>
         </div>
+      </div>
+
+      <!-- AI Budget Recommendations -->
+      <div class="card" style="margin-top:20px">
+        <strong style="display:block;margin-bottom:16px">AI Budget Recommendations</strong>
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px">AI analyzes your spending patterns and suggests realistic monthly budgets</p>
+        <button class="btn-primary btn-full" onclick="loadBudgetRecommendations()">Generate AI Recommendations</button>
+        <div id="budget-rec-loading" style="display:none;margin-top:16px;text-align:center;color:var(--text-muted)">Processing AI is analyzing your spending...</div>
+        <div id="budget-rec-list" style="margin-top:16px;display:none"></div>
       </div>
     </section>
 
@@ -431,9 +443,9 @@
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
           <h3 style="margin:0">Monthly Report</h3>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn-secondary btn-sm" onclick="downloadReportPDF()">📄 PDF</button>
-            <button class="btn-secondary btn-sm" onclick="downloadReportHTML()">📃 HTML</button>
-            <button class="btn-secondary btn-sm" onclick="downloadReportCSV()">📊 CSV</button>
+            <button class="btn-secondary btn-sm" onclick="downloadReportPDF()">PDF PDF</button>
+            <button class="btn-secondary btn-sm" onclick="downloadReportHTML()">HTML HTML</button>
+            <button class="btn-secondary btn-sm" onclick="downloadReportCSV()">CSV CSV</button>
           </div>
         </div>
 
@@ -453,7 +465,7 @@
         </div>
 
         <div id="rep-comparison" style="display:none;margin-top:20px;border-top:1px solid #ddd;padding-top:20px">
-          <strong style="display:block;margin-bottom:12px">📊 Comparison with Last Month</strong>
+          <strong style="display:block;margin-bottom:12px">CSV Comparison with Last Month</strong>
         </div>
 
         <div class="panel-grid">
@@ -465,6 +477,18 @@
             <strong style="display:block;margin-bottom:12px">Expense by Category</strong>
             <div id="rep-expense-cats" class="category-breakdown"></div>
           </div>
+        </div>
+      </div>
+
+      <!-- AI Financial Insights -->
+      <div class="card" style="margin-top:20px">
+        <strong style="display:block;margin-bottom:16px">AI Financial Health Analysis</strong>
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px">Get personalized insights about your financial habits and AI-powered recommendations</p>
+        <button class="btn-primary btn-full" onclick="loadFinancialInsights()">Analyze Financial Health</button>
+        <div id="insights-loading" style="display:none;margin-top:16px;text-align:center;color:var(--text-muted)">Processing AI is analyzing your finances...</div>
+        <div id="insights-content" style="margin-top:16px;display:none">
+          <div id="insights-data" style="margin-bottom:20px;padding:16px;background:var(--bg-secondary);border-radius:6px;border-left:4px solid var(--primary-color)"></div>
+          <div id="insights-text" style="margin-top:12px;line-height:1.6;color:var(--text-primary)"></div>
         </div>
       </div>
     </section>
@@ -565,7 +589,7 @@
         <div class="card">
           <strong style="display:block;margin-bottom:16px">Active Recurring Transactions</strong>
           <div id="rec-list">
-            <div class="empty-state"><div class="empty-icon">🔄</div>No recurring transactions yet.</div>
+            <div class="empty-state"><div class="empty-icon">Recurring</div>No recurring transactions yet.</div>
           </div>
         </div>
       </div>
@@ -799,7 +823,7 @@
         <div style="font-size:12px;margin-top:4px;color:var(--text-muted)">Manually add income or expense</div>
       </button>
       <button class="btn-primary btn-full" onclick="selectFABOption('csv')" style="text-align:left">
-        <span style="font-weight:600">📥 Import Bank Statement</span>
+        <span style="font-weight:600">Import Import Bank Statement</span>
         <div style="font-size:12px;margin-top:4px;color:var(--text-muted)">Import transactions from CSV</div>
       </button>
     </div>
@@ -808,6 +832,13 @@
 
 <!-- Toast container -->
 <div class="toast-container" id="toast-container"></div>
+
+<!-- Footer -->
+<footer style="margin-top:60px;padding:40px;background:var(--surface1);border-top:1px solid var(--border);text-align:center;color:var(--text-muted);font-size:13px">
+  <div style="max-width:1200px;margin:0 auto">
+    <p style="margin:0">Personal Finance Tracker • Built by Mahak Juriani</p>
+  </div>
+</footer>
 
 <script src="/dashboard.js"></script>
 </body>
