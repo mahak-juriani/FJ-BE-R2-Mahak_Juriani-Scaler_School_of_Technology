@@ -11,7 +11,7 @@ exports.createOverall = async (req, res) => {
 
     // Upsert: update if overall budget already exists for this month/year
     const existing = await prisma.budget.findFirst({
-      where: { userId: req.user.id, categoryId: null, month: Number(month), year: Number(year) }
+      where: { userId: req.user.id, month: Number(month), year: Number(year), categoryId: null }
     })
 
     let budget
@@ -107,13 +107,20 @@ exports.progress = async (req, res) => {
 
     const result = await Promise.all(
       budgets.map(async (b) => {
+        const whereClause = {
+          userId: req.user.id,
+          type: 'EXPENSE',
+          date: { gte: startOfMonth, lt: endOfMonth }
+        }
+
+        // If categoryId is null, get all expenses (overall budget)
+        // Otherwise, get only expenses for that category
+        if (b.categoryId !== null) {
+          whereClause.categoryId = b.categoryId
+        }
+
         const transactions = await prisma.transaction.findMany({
-          where: {
-            userId: req.user.id,
-            categoryId: b.categoryId,
-            type: 'EXPENSE',
-            date: { gte: startOfMonth, lt: endOfMonth }
-          }
+          where: whereClause
         })
 
         const spent = transactions.reduce((sum, t) => sum + Number(t.amount), 0)
@@ -131,6 +138,26 @@ exports.progress = async (req, res) => {
     )
 
     res.json(result)
+  } catch (err) {
+    res.status(500).json({ message: err.message })
+  }
+}
+
+// GET /api/budgets/overall
+exports.getOverall = async (req, res) => {
+  try {
+    const month = Number(req.query.month) || new Date().getMonth() + 1
+    const year = Number(req.query.year) || new Date().getFullYear()
+
+    const overall = await prisma.budget.findFirst({
+      where: { userId: req.user.id, month, year, categoryId: null }
+    })
+
+    if (!overall) {
+      return res.json({ message: 'No overall budget set', limit: 0, month, year })
+    }
+
+    res.json(overall)
   } catch (err) {
     res.status(500).json({ message: err.message })
   }

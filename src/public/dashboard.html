@@ -42,6 +42,9 @@
       <button class="nav-item" onclick="showSection('categories')" id="nav-categories">
         Categories
       </button>
+      <button class="nav-item" onclick="showSection('whatsnew')" id="nav-whatsnew">
+        What's New
+      </button>
     </nav>
 
     <div class="sidebar-footer">
@@ -323,6 +326,19 @@
       <div class="card" style="margin-bottom:20px">
         <strong style="display:block;margin-bottom:16px">Overall Monthly Budget</strong>
         <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px">Set a total spending limit for all expenses this month</p>
+
+        <!-- Display Current Budget -->
+        <div id="overall-budget-display" style="display:none;margin-bottom:20px;padding:12px;background:var(--surface2);border-radius:8px;border-left:4px solid var(--primary)">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px" id="current-month-label">—</div>
+              <div style="font-size:20px;font-weight:bold;color:var(--text)">Overall Budget: <span id="current-overall-limit">—</span></div>
+            </div>
+            <button class="btn-secondary btn-sm" onclick="editOverallBudget()">Edit</button>
+          </div>
+        </div>
+
+        <!-- Set/Edit Budget Form -->
         <div class="form-row">
           <div class="form-group">
             <label for="overall-budget-month">Month</label>
@@ -443,9 +459,9 @@
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
           <h3 style="margin:0">Monthly Report</h3>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn-secondary btn-sm" onclick="downloadReportPDF()">PDF PDF</button>
-            <button class="btn-secondary btn-sm" onclick="downloadReportHTML()">HTML HTML</button>
-            <button class="btn-secondary btn-sm" onclick="downloadReportCSV()">CSV CSV</button>
+            <button class="btn-secondary btn-sm" onclick="downloadReportPDF()">Export PDF</button>
+            <button class="btn-secondary btn-sm" onclick="downloadReportHTML()">Export HTML</button>
+            <button class="btn-secondary btn-sm" onclick="downloadReportCSV()">Export CSV</button>
           </div>
         </div>
 
@@ -489,6 +505,191 @@
         <div id="insights-content" style="margin-top:16px;display:none">
           <div id="insights-data" style="margin-bottom:20px;padding:16px;background:var(--bg-secondary);border-radius:6px;border-left:4px solid var(--primary-color)"></div>
           <div id="insights-text" style="margin-top:12px;line-height:1.6;color:var(--text-primary)"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SECTION: WHAT'S NEW ============ -->
+    <section id="section-whatsnew" class="section">
+      <div class="page-header">
+        <h2>What's New</h2>
+        <p>Complete feature guide for the Personal Finance Tracker</p>
+      </div>
+
+      <!-- Overview Tab -->
+      <div class="card" style="margin-bottom:20px">
+        <div style="display:flex;gap:16px;align-items:flex-start">
+          <div style="font-size:32px">📊</div>
+          <div>
+            <h3 style="margin:0 0 8px 0">Overview Dashboard</h3>
+            <p style="margin:0 0 12px 0;color:var(--text-muted)">Your financial snapshot with key metrics:</p>
+            <ul style="margin:0;color:var(--text-muted);font-size:13px;padding-left:20px">
+              <li>Total Income - Sum of all income transactions</li>
+              <li>Total Expenses - Sum of all expense transactions</li>
+              <li>Net Savings - Income minus expenses</li>
+              <li>Quick actions to add income or expenses</li>
+              <li>Latest transactions preview with pagination</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Transactions Tab -->
+      <div class="card" style="margin-bottom:20px">
+        <div style="display:flex;gap:16px;align-items:flex-start">
+          <div style="font-size:32px">💳</div>
+          <div>
+            <h3 style="margin:0 0 8px 0">Transactions Management</h3>
+            <p style="margin:0 0 12px 0;color:var(--text-muted)">Complete transaction tracking with advanced features:</p>
+            <ul style="margin:0;color:var(--text-muted);font-size:13px;padding-left:20px">
+              <li>Manually add income and expense transactions</li>
+              <li><strong>AI Smart Categorization:</strong> Auto-detect categories from transaction descriptions</li>
+              <li><strong>Receipt Upload:</strong> Attach JPG, PNG, or PDF files to transactions (max 5MB)</li>
+              <li><strong>CSV Bank Statement Import:</strong> Upload bank statements with auto-categorization</li>
+              <li>Auto-detection of transaction type (INCOME/EXPENSE)</li>
+              <li>Duplicate detection when importing</li>
+              <li>Real-time progress bar during CSV imports</li>
+              <li>Filter transactions by month or type</li>
+              <li>Edit or delete transactions</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recurring Transactions -->
+      <div class="card" style="margin-bottom:20px">
+        <div style="display:flex;gap:16px;align-items:flex-start">
+          <div style="font-size:32px">🔄</div>
+          <div>
+            <h3 style="margin:0 0 8px 0">Recurring Transactions</h3>
+            <p style="margin:0 0 12px 0;color:var(--text-muted)">Set up automatic recurring income and expenses:</p>
+            <ul style="margin:0;color:var(--text-muted);font-size:13px;padding-left:20px">
+              <li>Add recurring expenses (subscriptions, rent, etc.)</li>
+              <li>Add recurring income (salary, freelance, etc.)</li>
+              <li>Set start and end dates</li>
+              <li>View all upcoming recurring transactions</li>
+              <li>Edit recurring transaction details</li>
+              <li>Delete recurring transactions</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Budgets -->
+      <div class="card" style="margin-bottom:20px">
+        <div style="display:flex;gap:16px;align-items:flex-start">
+          <div style="font-size:32px">💰</div>
+          <div>
+            <h3 style="margin:0 0 8px 0">Budget Management</h3>
+            <p style="margin:0 0 12px 0;color:var(--text-muted)">Smart budget planning and tracking:</p>
+            <ul style="margin:0;color:var(--text-muted);font-size:13px;padding-left:20px">
+              <li><strong>Overall Monthly Budget:</strong> Set total spending limit for the month</li>
+              <li>View current budget with edit option</li>
+              <li><strong>Category-wise Budgets:</strong> Set limits per expense category</li>
+              <li><strong>Smart Validation:</strong> Category budgets cannot exceed overall monthly budget</li>
+              <li><strong>Real-time Progress Tracking:</strong> Visual progress bars showing % of budget spent</li>
+              <li><strong>Budget Exceeded Alerts:</strong> Instant popup notifications when limits are exceeded</li>
+              <li>Color-coded status: Green (on track), Yellow (near limit), Red (over budget)</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reports -->
+      <div class="card" style="margin-bottom:20px">
+        <div style="display:flex;gap:16px;align-items:flex-start">
+          <div style="font-size:32px">📈</div>
+          <div>
+            <h3 style="margin:0 0 8px 0">Reports & Analysis</h3>
+            <p style="margin:0 0 12px 0;color:var(--text-muted)">Comprehensive financial reports and insights:</p>
+            <ul style="margin:0;color:var(--text-muted);font-size:13px;padding-left:20px">
+              <li>Generate monthly financial reports</li>
+              <li>View total income, expenses, and savings</li>
+              <li><strong>Month Comparison:</strong> Compare current month with last month's performance</li>
+              <li>Income breakdown by category</li>
+              <li>Expense breakdown by category</li>
+              <li><strong>Export Options:</strong> Download as PDF, HTML, or CSV</li>
+              <li><strong>AI Financial Health Analysis:</strong> Get personalized insights about spending habits</li>
+              <li><strong>AI Budget Recommendations:</strong> Smart suggestions based on last 3 months spending</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Categories -->
+      <div class="card" style="margin-bottom:20px">
+        <div style="display:flex;gap:16px;align-items:flex-start">
+          <div style="font-size:32px">🏷️</div>
+          <div>
+            <h3 style="margin:0 0 8px 0">Categories</h3>
+            <p style="margin:0 0 12px 0;color:var(--text-muted)">Organize your transactions with custom categories:</p>
+            <ul style="margin:0;color:var(--text-muted);font-size:13px;padding-left:20px">
+              <li>Pre-defined default categories (Food & Dining, Salary, etc.)</li>
+              <li>Create custom income categories</li>
+              <li>Create custom expense categories</li>
+              <li>Edit category details</li>
+              <li>Delete unused categories</li>
+              <li>All categories are AI-linked for auto-detection</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Notifications & Alerts -->
+      <div class="card" style="margin-bottom:20px">
+        <div style="display:flex;gap:16px;align-items:flex-start">
+          <div style="font-size:32px">📧</div>
+          <div>
+            <h3 style="margin:0 0 8px 0">Notifications & Alerts</h3>
+            <p style="margin:0 0 12px 0;color:var(--text-muted)">Stay informed about your finances:</p>
+            <ul style="margin:0;color:var(--text-muted);font-size:13px;padding-left:20px">
+              <li><strong>Budget Exceeded Alerts:</strong> Email notification when budgets are exceeded</li>
+              <li><strong>Email Configuration:</strong> Set your email for receiving alerts</li>
+              <li>In-app toast notifications for all actions</li>
+              <li>Email confirmation when email is updated</li>
+              <li>Check spam folder if alerts not received</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI Features -->
+      <div class="card" style="margin-bottom:20px">
+        <div style="display:flex;gap:16px;align-items:flex-start">
+          <div style="font-size:32px">🤖</div>
+          <div>
+            <h3 style="margin:0 0 8px 0">AI-Powered Features</h3>
+            <p style="margin:0 0 12px 0;color:var(--text-muted)">Intelligent financial management powered by LLaMA 3.3-70B:</p>
+            <ul style="margin:0;color:var(--text-muted);font-size:13px;padding-left:20px">
+              <li><strong>Auto-Categorization:</strong> AI detects transaction categories from descriptions</li>
+              <li><strong>Smart Type Detection:</strong> Automatically determines if transaction is income or expense</li>
+              <li><strong>Fuzzy Matching:</strong> Matches merchant names to categories intelligently</li>
+              <li><strong>Financial Health Analysis:</strong> Analyzes spending patterns and provides insights</li>
+              <li><strong>Budget Recommendations:</strong> Suggests optimal budget limits based on 3-month history</li>
+              <li>Works seamlessly with CSV imports</li>
+              <li>Learns from your transaction descriptions</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Additional Features -->
+      <div class="card">
+        <div style="display:flex;gap:16px;align-items:flex-start">
+          <div style="font-size:32px">✨</div>
+          <div>
+            <h3 style="margin:0 0 8px 0">Additional Features</h3>
+            <p style="margin:0 0 12px 0;color:var(--text-muted)">Extra capabilities to enhance your experience:</p>
+            <ul style="margin:0;color:var(--text-muted);font-size:13px;padding-left:20px">
+              <li><strong>Multi-Currency Support:</strong> View reports in INR, USD, EUR, GBP, JPY, AED, SGD, CAD, AUD</li>
+              <li>Flexible CSV import with column name detection</li>
+              <li>Automatic duplicate detection</li>
+              <li>Date-based transaction filtering</li>
+              <li>User email management for alerts</li>
+              <li>Responsive design works on all devices</li>
+              <li>Real-time data synchronization</li>
+            </ul>
+          </div>
         </div>
       </div>
     </section>

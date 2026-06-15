@@ -68,10 +68,15 @@ window.addEventListener('DOMContentLoaded', () => {
   const budgetYearEl = document.getElementById('budget-year')
   const reportMonthEl = document.getElementById('report-month')
   const reportYearEl = document.getElementById('report-year')
+  const overallBudgetMonthEl = document.getElementById('overall-budget-month')
+  const overallBudgetYearEl = document.getElementById('overall-budget-year')
+
   if (budgetMonthEl) budgetMonthEl.value = today.getMonth() + 1
   if (budgetYearEl) budgetYearEl.value = today.getFullYear()
   if (reportMonthEl) reportMonthEl.value = today.getMonth() + 1
   if (reportYearEl) reportYearEl.value = today.getFullYear()
+  if (overallBudgetMonthEl) overallBudgetMonthEl.value = today.getMonth() + 1
+  if (overallBudgetYearEl) overallBudgetYearEl.value = today.getFullYear()
 
   const budgetMonthLabel = document.getElementById('budget-month-label')
   if (budgetMonthLabel) {
@@ -85,6 +90,7 @@ window.addEventListener('DOMContentLoaded', () => {
   populateMonthFilter()
   loadTransactions()
   loadBudgetProgress()
+  loadOverallBudgetDisplay()
   loadRecurringTransactions()
 
   // Initialize recurring type selector
@@ -114,7 +120,7 @@ function showSection(name) {
   document.getElementById('nav-' + name)?.classList.add('active')
 
   // Lazy-load data when switching sections
-  if (name === 'budgets') loadBudgetProgress()
+  if (name === 'budgets') { loadBudgetProgress(); loadOverallBudgetDisplay(); }
   if (name === 'categories') loadCategories()
   if (name === 'recurring') loadRecurringTransactions()
   if (name === 'overview') { loadSummary(); loadTransactions(); }
@@ -205,6 +211,7 @@ async function updateEmail() {
 
     document.getElementById('user-email').textContent = email
     closeEditEmailModal()
+    showMailSentModal(email, 'Email Updated - Alert Notification Preferences')
     toast('Email updated! Budget and savings alerts will go here.', 'success')
   } catch (e) {
     toast('Error updating email', 'error')
@@ -965,8 +972,10 @@ async function importCSV() {
     // Clear file input
     fileInput.value = ''
 
-    // Reload transactions
-    await loadTransactions()
+    // Reload transactions - clear any filters to show all imported transactions
+    document.getElementById('filter-month').value = ''
+    document.getElementById('filter-type').value = ''
+    await loadTransactions(1)
     await loadSummary()
 
     toast(`✓ Successfully imported ${data.summary.imported} transactions!`, 'success')
@@ -1269,6 +1278,43 @@ function deleteTxFromModal() {
 }
 
 // ─── Budgets ──────────────────────────────────────────────────
+async function loadOverallBudgetDisplay() {
+  try {
+    const now = new Date()
+    const month = now.getMonth() + 1
+    const year = now.getFullYear()
+
+    const res = await fetch(`${API}/api/budgets/overall?month=${month}&year=${year}`, {
+      headers: authHeaders()
+    })
+    const data = await res.json()
+
+    if (data.message && data.limit === 0) {
+      document.getElementById('overall-budget-display').style.display = 'none'
+      return
+    }
+
+    const monthName = new Date(year, month - 1).toLocaleString('default', { month: 'long', year: 'numeric' })
+    document.getElementById('current-month-label').textContent = monthName
+    document.getElementById('current-overall-limit').textContent = `₹${Number(data.limit).toFixed(2)}`
+    document.getElementById('overall-budget-display').style.display = 'block'
+  } catch (e) {
+    console.error('Failed to load overall budget display:', e)
+  }
+}
+
+async function editOverallBudget() {
+  const limitText = document.getElementById('current-overall-limit').textContent
+  const limit = limitText.replace('₹', '').trim()
+  const now = new Date()
+
+  document.getElementById('overall-budget-month').value = now.getMonth() + 1
+  document.getElementById('overall-budget-year').value = now.getFullYear()
+  document.getElementById('overall-budget-limit').value = limit
+  document.getElementById('overall-budget-limit').focus()
+  toast('Update the budget limit and click "Set Overall Budget" to save', 'info')
+}
+
 async function saveOverallBudget() {
   const limit = document.getElementById('overall-budget-limit').value
   const month = document.getElementById('overall-budget-month').value
@@ -1289,6 +1335,7 @@ async function saveOverallBudget() {
 
     document.getElementById('overall-budget-limit').value = ''
     await loadBudgetProgress()
+    await loadOverallBudgetDisplay()
     toast('Overall budget saved! ✓', 'success')
   } catch (e) {
     toast('Error saving overall budget', 'error')
@@ -1305,6 +1352,20 @@ async function saveBudget() {
   if (!limit) { toast('Please enter a budget limit', 'error'); return }
   if (Number(limit) < 0) { toast('Budget limit cannot be negative', 'error'); return }
   if (Number(limit) === 0) { toast('Budget limit must be greater than 0', 'error'); return }
+
+  // Get overall budget to validate category doesn't exceed it
+  try {
+    const overallRes = await fetch(`${API}/api/budgets/overall?month=${month}&year=${year}`, {
+      headers: authHeaders()
+    })
+    const overallData = await overallRes.json()
+    if (overallData && Number(limit) > Number(overallData.limit || 0)) {
+      toast('Category budget cannot exceed monthly overall budget', 'error')
+      return
+    }
+  } catch (e) {
+    console.error('Failed to check overall budget:', e)
+  }
 
   try {
     const res = await fetch(`${API}/api/budgets`, {
@@ -1368,14 +1429,22 @@ function renderBudgetProgress(budgets) {
   if (!container) return
 
   if (!budgets.length) {
-    container.innerHTML = '<div class="empty-state"><div class="empty-icon">🎯</div>No budgets for this month.</div>'
+    container.innerHTML = '<div class="empty-state"><div class="empty-icon">Goals</div>No budgets for this month.</div>'
     return
+  }
+
+  // Check for exceeded budgets and show notification
+  const exceededBudgets = budgets.filter(b => b.isOverBudget)
+  if (exceededBudgets.length > 0) {
+    const budgetName = exceededBudgets[0].category?.name || 'Overall'
+    const exceeded = exceededBudgets[0]
+    showBudgetExceededModal(budgetName, exceeded.spent, exceeded.limit)
   }
 
   container.innerHTML = budgets.map(b => {
     const pct = b.percentage
     const fillClass = pct >= 100 ? 'danger' : pct >= 80 ? 'warn' : ''
-    const statusText = b.isOverBudget ? '🔴 OVER BUDGET' : pct >= 80 ? '🟡 Near limit' : '🟢 On track'
+    const statusText = b.isOverBudget ? 'OVER BUDGET' : pct >= 80 ? 'Near limit' : 'On track'
     return `
       <div class="budget-card">
         <div class="budget-header">
@@ -1391,6 +1460,62 @@ function renderBudgetProgress(budgets) {
         </div>
       </div>`
   }).join('')
+}
+
+function showBudgetExceededModal(budgetName, spent, limit) {
+  const modal = document.createElement('div')
+  modal.className = 'modal-overlay'
+  modal.innerHTML = `
+    <div class="modal-card" style="max-width:400px">
+      <div style="margin-bottom:16px">
+        <div style="font-size:48px;margin-bottom:12px">⚠️</div>
+        <h3 style="margin:0;font-size:20px;color:var(--text)">Budget Exceeded</h3>
+      </div>
+      <p style="color:var(--text-muted);margin:16px 0">"${budgetName}" budget has been exceeded this month.</p>
+      <div style="background:var(--surface2);padding:12px;border-radius:8px;margin:16px 0">
+        <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+          <span style="color:var(--text-muted)">Limit:</span>
+          <strong>₹${limit.toFixed(2)}</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;color:#e74c3c">
+          <span>Spent:</span>
+          <strong>₹${spent.toFixed(2)}</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)">
+          <span style="color:var(--text-muted)">Overspent by:</span>
+          <strong style="color:#e74c3c">₹${(spent - limit).toFixed(2)}</strong>
+        </div>
+      </div>
+      <button class="btn-primary btn-full" onclick="this.closest('.modal-overlay').remove()">Got it</button>
+    </div>
+  `
+  document.body.appendChild(modal)
+}
+
+function showMailSentModal(recipients, subject) {
+  const modal = document.createElement('div')
+  modal.className = 'modal-overlay'
+  modal.innerHTML = `
+    <div class="modal-card" style="max-width:400px">
+      <div style="margin-bottom:16px;text-align:center">
+        <div style="font-size:48px;margin-bottom:12px">✉️</div>
+        <h3 style="margin:0;font-size:20px;color:var(--text)">Email Sent Successfully</h3>
+      </div>
+      <div style="background:var(--surface2);padding:12px;border-radius:8px;margin:16px 0">
+        <div style="margin-bottom:8px">
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px">To:</div>
+          <div style="color:var(--text)">${recipients}</div>
+        </div>
+        <div style="margin-top:12px">
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px">Subject:</div>
+          <div style="color:var(--text)">${subject}</div>
+        </div>
+      </div>
+      <button class="btn-primary btn-full" onclick="this.closest('.modal-overlay').remove()">Got it</button>
+    </div>
+  `
+  document.body.appendChild(modal)
+  setTimeout(() => modal.remove(), 4000)
 }
 
 // ─── Reports ──────────────────────────────────────────────────
