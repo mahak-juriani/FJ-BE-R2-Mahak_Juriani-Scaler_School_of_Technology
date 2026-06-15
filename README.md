@@ -35,7 +35,7 @@
 
 Finance Tracker is a sophisticated personal finance management application that combines real-time transaction tracking with intelligent AI-powered features. Unlike traditional budget apps that require manual categorization, Finance Tracker automatically understands your expenses using advanced language models, provides data-driven budget recommendations, and generates personalized financial insights.
 
-**Live Demo**: [https://finance-tracker-mahak.onrender.com](https://finance-tracker-mahak.onrender.com)
+**Live Demo**: [https://fj-be-r2-mahak-juriani-scaler-school-of.onrender.com](https://fj-be-r2-mahak-juriani-scaler-school-of.onrender.com)
 
 ---
 
