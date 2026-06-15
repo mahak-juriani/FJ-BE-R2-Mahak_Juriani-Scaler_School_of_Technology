@@ -47,6 +47,7 @@ model Budget {
   month     Int
   year      Int
   createdAt DateTime @default(now())
+  lastAlertAcknowledgedAt DateTime? // Track when user acknowledged budget alert (for monthly re-alerts)
 
   userId     String
   categoryId String?

@@ -190,3 +190,71 @@ exports.delete = async (req, res) => {
     res.status(500).json({ message: err.message })
   }
 }
+
+// Helper function to check and send budget exceeded emails
+exports.checkAndSendBudgetAlerts = async function checkAndSendBudgetAlerts(userId, month, year) {
+  try {
+    const emailService = require('../services/emailService')
+    const user = await prisma.user.findUnique({ where: { id: userId } })
+    if (!user) return
+
+    const budgets = await prisma.budget.findMany({
+      where: { userId, month, year },
+      include: { category: true }
+    })
+
+    const startOfMonth = new Date(year, month - 1, 1)
+    const endOfMonth = new Date(year, month, 1)
+    const now = new Date()
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+
+    // Check each budget
+    for (const b of budgets) {
+      const whereClause = {
+        userId,
+        type: 'EXPENSE',
+        date: { gte: startOfMonth, lt: endOfMonth }
+      }
+
+      if (b.categoryId !== null) {
+        whereClause.categoryId = b.categoryId
+      }
+
+      const transactions = await prisma.transaction.findMany({
+        where: whereClause
+      })
+
+      const spent = transactions.reduce((sum, t) => sum + Number(t.amount), 0)
+      const limit = Number(b.limit)
+      const isOverBudget = spent > limit
+
+      // Send email if: budget is over AND (never sent OR 30 days have passed since last alert)
+      const lastAlertTime = b.lastAlertAcknowledgedAt
+      const shouldSendEmail = isOverBudget && (!lastAlertTime || new Date(lastAlertTime) < thirtyDaysAgo)
+
+      if (shouldSendEmail) {
+        const budgetName = b.categoryId ? b.category?.name : 'Overall Budget'
+        const overBy = spent - limit
+
+        // Send email
+        await emailService.sendBudgetExceededEmail({
+          userEmail: user.email,
+          userName: user.name,
+          budgetName,
+          spent: parseFloat(spent.toFixed(2)),
+          limit,
+          overBy: parseFloat(overBy.toFixed(2)),
+          percentage: parseFloat(((spent / limit) * 100).toFixed(1))
+        })
+
+        // Update the lastAlertAcknowledgedAt timestamp to mark that we've sent the email
+        await prisma.budget.update({
+          where: { id: b.id },
+          data: { lastAlertAcknowledgedAt: new Date() }
+        })
+      }
+    }
+  } catch (err) {
+    console.error('[Budget.checkAndSendBudgetAlerts]', err)
+  }
+}

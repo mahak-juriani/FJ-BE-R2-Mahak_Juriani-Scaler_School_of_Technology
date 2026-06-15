@@ -1,5 +1,6 @@
 const prisma = require('../prisma/client')
 const { checkBudget, checkOverallBudget, checkSavings } = require('../services/budgetService')
+const { checkAndSendBudgetAlerts } = require('./budgetController')
 const CSVImportService = require('../services/csvImportService')
 
 // POST /api/transactions
@@ -53,6 +54,14 @@ exports.create = async (req, res) => {
       // Check overall budget
       checkOverallBudget(req.user.id).catch(err =>
         console.error('[create] overall budget check failed:', err.message)
+      )
+
+      // Send budget exceeded emails if applicable
+      const today = new Date()
+      const month = today.getMonth() + 1
+      const year = today.getFullYear()
+      checkAndSendBudgetAlerts(req.user.id, month, year).catch(err =>
+        console.error('[create] budget alert email failed:', err.message)
       )
     }
 

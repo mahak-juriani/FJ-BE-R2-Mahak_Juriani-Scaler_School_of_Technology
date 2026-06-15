@@ -588,7 +588,7 @@
               <li><strong>Category-wise Budgets:</strong> Set limits per expense category</li>
               <li><strong>Smart Validation:</strong> Category budgets cannot exceed overall monthly budget</li>
               <li><strong>Real-time Progress Tracking:</strong> Visual progress bars showing % of budget spent</li>
-              <li><strong>Budget Exceeded Alerts:</strong> Instant popup notifications when limits are exceeded</li>
+              <li><strong>Budget Alerts:</strong> Email notifications when budget limits are exceeded</li>
               <li>Color-coded status: Green (on track), Yellow (near limit), Red (over budget)</li>
             </ul>
           </div>
@@ -643,7 +643,7 @@
             <h3 style="margin:0 0 8px 0">Notifications & Alerts</h3>
             <p style="margin:0 0 12px 0;color:var(--text-muted)">Stay informed about your finances:</p>
             <ul style="margin:0;color:var(--text-muted);font-size:13px;padding-left:20px">
-              <li><strong>Budget Exceeded Alerts:</strong> Email notification when budgets are exceeded</li>
+              <li><strong>Smart Budget Monitoring:</strong> Automatic email notifications when budgets are exceeded</li>
               <li><strong>Email Configuration:</strong> Set your email for receiving alerts</li>
               <li>In-app toast notifications for all actions</li>
               <li>Email confirmation when email is updated</li>
@@ -719,7 +719,16 @@
         </div>
 
         <div class="card">
-          <strong style="display:block;margin-bottom:16px">Your Categories</strong>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;gap:16px">
+            <strong>Your Categories</strong>
+            <div style="width:160px">
+              <select id="cat-filter-type" onchange="filterCategories()" style="width:100%;padding:8px 12px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;font-size:13px;cursor:pointer;appearance:none;background-image:url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2212%22 height=%228%22 viewBox=%220 0 12 8%22><path d=%22M1 1l5 5 5-5%22 stroke=%22%237b82a8%22 stroke-width=%221.5%22 fill=%22none%22 stroke-linecap=%22round%22/></svg>');background-repeat:no-repeat;background-position:right 12px center;padding-right:36px">
+                <option value="ALL">All Categories</option>
+                <option value="EXPENSE">Expenses Only</option>
+                <option value="INCOME">Income Only</option>
+              </select>
+            </div>
+          </div>
           <div id="cat-list">
             <div class="empty-state"><div class="empty-icon">🏷️</div>No categories yet.</div>
           </div>

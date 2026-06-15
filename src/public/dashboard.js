@@ -359,16 +359,34 @@ async function loadCategories() {
 function renderCategoryList() {
   const list = document.getElementById('cat-list')
   if (!list) return
-  if (!allCategories.length) {
-    list.innerHTML = '<div class="empty-state"><div class="empty-icon">🏷️</div>No categories yet.</div>'
+
+  // Get the selected filter from dropdown
+  const filterEl = document.getElementById('cat-filter-type')
+  const filterType = filterEl ? filterEl.value : 'ALL'
+
+  // Filter categories based on selected type
+  let categoriesToShow = allCategories
+  if (filterType === 'EXPENSE') {
+    categoriesToShow = allCategories.filter(c => c.type === 'EXPENSE')
+  } else if (filterType === 'INCOME') {
+    categoriesToShow = allCategories.filter(c => c.type === 'INCOME')
+  }
+
+  if (!categoriesToShow.length) {
+    list.innerHTML = '<div class="empty-state"><div class="empty-icon">🏷️</div>No categories found.</div>'
     return
   }
-  list.innerHTML = allCategories.map(c => `
+
+  list.innerHTML = categoriesToShow.map(c => `
     <div class="cat-row">
       <span>${c.name} <span class="badge badge-${c.type.toLowerCase()}">${c.type}</span></span>
       <button class="btn-danger btn-sm" onclick="deleteCategory('${c.id}')">Delete</button>
     </div>
   `).join('')
+}
+
+function filterCategories() {
+  renderCategoryList()
 }
 
 function populateCategoryDropdowns(prefix = '') {
@@ -846,6 +864,9 @@ async function addCategory() {
     if (!res.ok) { toast(data.message || 'Failed to add category', 'error'); return }
     lastAddedCategoryId = data.id
     document.getElementById('cat-name').value = ''
+    // Reset filter to show all categories so user can see their new category
+    const filterEl = document.getElementById('cat-filter-type')
+    if (filterEl) filterEl.value = 'ALL'
     await loadCategories()
     toast(`Category "${name}" added!`, 'success')
   } catch (e) {
@@ -1433,14 +1454,6 @@ function renderBudgetProgress(budgets) {
     return
   }
 
-  // Check for exceeded budgets and show notification
-  const exceededBudgets = budgets.filter(b => b.isOverBudget)
-  if (exceededBudgets.length > 0) {
-    const budgetName = exceededBudgets[0].category?.name || 'Overall'
-    const exceeded = exceededBudgets[0]
-    showBudgetExceededModal(budgetName, exceeded.spent, exceeded.limit)
-  }
-
   container.innerHTML = budgets.map(b => {
     const pct = b.percentage
     const fillClass = pct >= 100 ? 'danger' : pct >= 80 ? 'warn' : ''
@@ -1460,36 +1473,6 @@ function renderBudgetProgress(budgets) {
         </div>
       </div>`
   }).join('')
-}
-
-function showBudgetExceededModal(budgetName, spent, limit) {
-  const modal = document.createElement('div')
-  modal.className = 'modal-overlay'
-  modal.innerHTML = `
-    <div class="modal-card" style="max-width:400px">
-      <div style="margin-bottom:16px">
-        <div style="font-size:48px;margin-bottom:12px">⚠️</div>
-        <h3 style="margin:0;font-size:20px;color:var(--text)">Budget Exceeded</h3>
-      </div>
-      <p style="color:var(--text-muted);margin:16px 0">"${budgetName}" budget has been exceeded this month.</p>
-      <div style="background:var(--surface2);padding:12px;border-radius:8px;margin:16px 0">
-        <div style="display:flex;justify-content:space-between;margin-bottom:8px">
-          <span style="color:var(--text-muted)">Limit:</span>
-          <strong>₹${limit.toFixed(2)}</strong>
-        </div>
-        <div style="display:flex;justify-content:space-between;color:#e74c3c">
-          <span>Spent:</span>
-          <strong>₹${spent.toFixed(2)}</strong>
-        </div>
-        <div style="display:flex;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)">
-          <span style="color:var(--text-muted)">Overspent by:</span>
-          <strong style="color:#e74c3c">₹${(spent - limit).toFixed(2)}</strong>
-        </div>
-      </div>
-      <button class="btn-primary btn-full" onclick="this.closest('.modal-overlay').remove()">Got it</button>
-    </div>
-  `
-  document.body.appendChild(modal)
 }
 
 function showMailSentModal(recipients, subject) {
@@ -2250,3 +2233,4 @@ async function loadFinancialInsights() {
     btn.style.display = 'block'
   }
 }
+
