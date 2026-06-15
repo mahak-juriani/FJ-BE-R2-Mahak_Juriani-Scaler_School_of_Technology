@@ -16,6 +16,8 @@ let token = localStorage.getItem('token')
 let allCategories = []
 let displayCurrency = 'INR'
 let lastAddedCategoryId = null
+let currentPage = 1
+let currentPagination = null
 
 const DEFAULT_EXPENSE_CATEGORIES = [
   'Food & Dining', 'Transportation', 'Utilities', 'Entertainment',
@@ -66,6 +68,7 @@ window.addEventListener('DOMContentLoaded', () => {
   loadProfile()
   loadCategories()
   loadSummary()
+  populateMonthFilter()
   loadTransactions()
   loadBudgetProgress()
   loadRecurringExpenses()
@@ -170,23 +173,23 @@ function updateOverviewChart(monthlyTrend) {
   if (overviewChart) overviewChart.destroy()
 
   overviewChart = new Chart(ctx, {
-    type: 'line',
+    type: 'bar',
     data: {
       labels: months,
       datasets: [
         {
           label: 'Income',
           data: income,
+          backgroundColor: '#27ae60',
           borderColor: '#27ae60',
-          backgroundColor: 'rgba(39, 174, 96, 0.1)',
-          tension: 0.4
+          borderWidth: 1
         },
         {
           label: 'Expenses',
           data: expense,
+          backgroundColor: '#e74c3c',
           borderColor: '#e74c3c',
-          backgroundColor: 'rgba(231, 76, 60, 0.1)',
-          tension: 0.4
+          borderWidth: 1
         }
       ]
     },
@@ -401,6 +404,49 @@ function showAddTransactionModal() {
   onModalTxTypeChange()
   modal.style.display = 'flex'
   document.getElementById('modal-tx-amount').focus()
+}
+
+function showFABOptions() {
+  const modal = document.getElementById('modal-fab-options')
+  if (modal) modal.style.display = 'flex'
+}
+
+function closeFABOptions() {
+  const modal = document.getElementById('modal-fab-options')
+  if (modal) modal.style.display = 'none'
+}
+
+function selectFABOption(type) {
+  closeFABOptions()
+  if (type === 'transaction') {
+    showAddTransactionModal()
+  } else if (type === 'csv') {
+    showSection('transactions')
+    document.getElementById('csv-file').focus()
+  }
+}
+
+function populateMonthFilter() {
+  const select = document.getElementById('filter-month')
+  if (!select) return
+
+  const now = new Date()
+  const currentYear = now.getFullYear()
+  const currentMonth = now.getMonth()
+
+  select.innerHTML = '<option value="">All Months</option>'
+
+  // Add last 12 months
+  for (let i = 0; i < 12; i++) {
+    const date = new Date(currentYear, currentMonth - i, 1)
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const label = date.toLocaleString('default', { month: 'long', year: 'numeric' })
+    const option = document.createElement('option')
+    option.value = `${year}-${month}`
+    option.textContent = label
+    select.appendChild(option)
+  }
 }
 
 function closeQuickTxModal() {
@@ -641,18 +687,134 @@ async function deleteCategory(id) {
   }
 }
 
+// ─── CSV Import ──────────────────────────────────────────────
+async function importCSV() {
+  const fileInput = document.getElementById('csv-file')
+  const file = fileInput.files[0]
+
+  if (!file) {
+    toast('Please select a CSV file', 'error')
+    return
+  }
+
+  if (!file.name.endsWith('.csv')) {
+    toast('Please select a valid CSV file', 'error')
+    return
+  }
+
+  const btn = document.getElementById('btn-import-csv')
+  btn.disabled = true
+  btn.textContent = 'Importing...'
+
+  try {
+    const formData = new FormData()
+    formData.append('csvFile', file)
+
+    const res = await fetch(`${API}/api/transactions/import-csv`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData
+    })
+
+    const data = await res.json()
+
+    if (!res.ok) {
+      toast(data.message || 'Import failed', 'error')
+      return
+    }
+
+    // Show summary
+    const summary = document.getElementById('import-summary')
+    document.getElementById('summary-imported').textContent = data.summary.imported
+    document.getElementById('summary-duplicates').textContent = data.summary.duplicates
+    document.getElementById('summary-errors').textContent = data.summary.errors
+
+    // Show errors if any
+    if (data.errors && data.errors.length > 0) {
+      const errorsList = document.getElementById('errors-list')
+      errorsList.innerHTML = data.errors.map(err =>
+        `<div style="margin-bottom:8px">Row ${err.row}: ${err.message}</div>`
+      ).join('')
+      document.getElementById('import-errors').style.display = 'block'
+    } else {
+      document.getElementById('import-errors').style.display = 'none'
+    }
+
+    summary.style.display = 'block'
+
+    // Clear file input
+    fileInput.value = ''
+
+    // Reload transactions
+    await loadTransactions()
+    await loadSummary()
+
+    toast(`Successfully imported ${data.summary.imported} transactions!`, 'success')
+  } catch (e) {
+    toast('Error importing CSV', 'error')
+    console.error(e)
+  } finally {
+    btn.disabled = false
+    btn.textContent = 'Import Transactions'
+  }
+}
+
 // ─── Transactions ────────────────────────────────────────────
-async function loadTransactions() {
+async function loadTransactions(page = 1) {
   try {
     const typeFilter = document.getElementById('filter-type')?.value || ''
-    const url = `${API}/api/transactions${typeFilter ? `?type=${typeFilter}` : ''}`
+    const monthFilter = document.getElementById('filter-month')?.value || ''
+    const params = new URLSearchParams()
+    if (typeFilter) params.append('type', typeFilter)
+    if (monthFilter) {
+      const [year, month] = monthFilter.split('-')
+      const startDate = new Date(year, parseInt(month) - 1, 1).toISOString().split('T')[0]
+      const endDate = new Date(year, parseInt(month), 0).toISOString().split('T')[0]
+      params.append('from', startDate)
+      params.append('to', endDate)
+    }
+    params.append('page', page)
+    params.append('limit', 25)
+    const url = `${API}/api/transactions${params.toString() ? `?${params.toString()}` : ''}`
     const res = await fetch(url, { headers: authHeaders() })
-    const data = await res.json()
-    renderTransactionTable(data, 'tx-body', true)
-    renderTransactionTable(data.slice(0, 5), 'overview-tx-body', false)
+    const result = await res.json()
+
+    currentPage = page
+    currentPagination = result.pagination
+
+    renderTransactionTable(result.data, 'tx-body', true)
+    renderTransactionTable(result.data.slice(0, 5), 'overview-tx-body', false)
+    renderPaginationControls()
   } catch (e) {
     console.error('Transactions load failed', e)
   }
+}
+
+function renderPaginationControls() {
+  const container = document.getElementById('pagination-controls')
+  if (!container || !currentPagination) return
+
+  const { page, pages, total } = currentPagination
+
+  if (pages <= 1) {
+    container.innerHTML = ''
+    return
+  }
+
+  let html = `<div style="display:flex;align-items:center;justify-content:space-between;margin-top:16px">`
+  html += `<div style="font-size:13px;color:var(--text-muted)">Showing page <strong>${page}</strong> of <strong>${pages}</strong> (${total} total)</div>`
+  html += `<div style="display:flex;gap:8px">`
+
+  if (page > 1) {
+    html += `<button class="btn-secondary btn-sm" onclick="loadTransactions(${page - 1})">← Previous</button>`
+  }
+
+  if (page < pages) {
+    html += `<button class="btn-secondary btn-sm" onclick="loadTransactions(${page + 1})">Next →</button>`
+  }
+
+  html += `</div></div>`
+  container.innerHTML = html
 }
 
 function renderTransactionTable(data, tbodyId, showActions) {

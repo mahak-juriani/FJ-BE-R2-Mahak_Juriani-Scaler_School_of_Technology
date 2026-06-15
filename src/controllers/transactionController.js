@@ -1,5 +1,6 @@
 const prisma = require('../prisma/client')
 const { checkBudget, checkSavings } = require('../services/budgetService')
+const CSVImportService = require('../services/csvImportService')
 
 // POST /api/transactions
 exports.create = async (req, res) => {
@@ -62,7 +63,7 @@ exports.create = async (req, res) => {
 // GET /api/transactions
 exports.list = async (req, res) => {
   try {
-    const { type, currency, from, to, categoryId } = req.query
+    const { type, currency, from, to, categoryId, page = 1, limit = 25 } = req.query
 
     const where = { userId: req.user.id }
     if (type) where.type = type
@@ -74,13 +75,30 @@ exports.list = async (req, res) => {
       if (to) where.date.lte = new Date(to)
     }
 
-    const data = await prisma.transaction.findMany({
-      where,
-      include: { category: true },
-      orderBy: { date: 'desc' }
-    })
+    const pageNum = Math.max(1, parseInt(page) || 1)
+    const pageSize = Math.max(1, Math.min(100, parseInt(limit) || 25))
+    const skip = (pageNum - 1) * pageSize
 
-    res.json(data)
+    const [data, total] = await Promise.all([
+      prisma.transaction.findMany({
+        where,
+        include: { category: true },
+        orderBy: { date: 'desc' },
+        skip,
+        take: pageSize
+      }),
+      prisma.transaction.count({ where })
+    ])
+
+    res.json({
+      data,
+      pagination: {
+        page: pageNum,
+        limit: pageSize,
+        total,
+        pages: Math.ceil(total / pageSize)
+      }
+    })
   } catch (err) {
     res.status(500).json({ message: err.message })
   }
@@ -226,5 +244,50 @@ exports.uploadReceipt = async (req, res) => {
     res.json({ message: 'Receipt uploaded', receiptUrl: tx.receiptUrl })
   } catch (err) {
     res.status(500).json({ message: err.message })
+  }
+}
+
+// POST /api/transactions/import-csv (multipart/form-data, field: csvFile)
+// Import transactions from bank statement CSV
+exports.importCSV = async (req, res) => {
+  try {
+    const file = req.file
+    if (!file) {
+      return res.status(400).json({ message: 'CSV file is required' })
+    }
+
+    // Read file content
+    const csvContent = file.buffer.toString('utf-8')
+
+    // Parse CSV
+    const csvRows = CSVImportService.parseCSV(csvContent)
+    if (csvRows.length === 0) {
+      return res.status(400).json({ message: 'CSV file contains no data rows' })
+    }
+
+    // Import transactions
+    const results = await CSVImportService.importTransactions(req.user.id, csvRows)
+
+    // Trigger budget check for imported transactions
+    if (results.imported > 0) {
+      checkSavings(req.user.id).catch(err =>
+        console.error('[importCSV] savings check failed:', err.message)
+      )
+    }
+
+    res.status(201).json({
+      message: 'Import completed successfully',
+      summary: {
+        imported: results.imported,
+        duplicates: results.duplicates,
+        errors: results.errors.length,
+        totalRows: csvRows.length
+      },
+      errors: results.errors.slice(0, 10),
+      transactions: results.transactions.slice(0, 5)
+    })
+  } catch (err) {
+    console.error('[importCSV] Error:', err)
+    res.status(400).json({ message: err.message })
   }
 }
